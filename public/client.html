@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Parking - Customer Portal</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Custom Client UI CSS -->
+  <link rel="stylesheet" href="/css/client.css">
+</head>
+<body>
+
+  <!-- Full Client Layout Wrapper -->
+  <div class="client-layout">
+
+    <!-- Sidebar Navigation (Desktop) -->
+    <aside class="client-sidebar" id="clientSidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">
+          <i class="fa-solid fa-square-parking"></i>
+        </div>
+        <div>
+          <div class="brand-title">Smart Parking</div>
+          <div class="brand-subtitle">Customer Portal</div>
+        </div>
+      </div>
+
+      <nav class="client-nav">
+        <a class="nav-link active" data-target="view-home" id="navHome">
+          <i class="fa-solid fa-house"></i> Home
+        </a>
+        <a class="nav-link" data-target="view-slots" id="navSlots">
+          <i class="fa-solid fa-map-location-dot"></i> Find Parking
+        </a>
+        <a class="nav-link" data-target="view-active" id="navActive">
+          <i class="fa-solid fa-bookmark"></i> My Reservation
+        </a>
+        <a class="nav-link" data-target="view-vehicles" id="navVehicles">
+          <i class="fa-solid fa-car-side"></i> My Vehicles
+        </a>
+        <a class="nav-link" data-target="view-history" id="navHistory">
+          <i class="fa-solid fa-clock-rotate-left"></i> Parking History
+        </a>
+        <a class="nav-link" data-target="view-profile" id="navProfile">
+          <i class="fa-solid fa-user"></i> Profile
+        </a>
+      </nav>
+
+      <!-- Sidebar User Profile Footer (Logged In) -->
+      <div class="sidebar-user-card" id="sidebarUserCard" style="display: none;">
+        <div class="user-card-info">
+          <div class="user-avatar-circle" id="userAvatarLetter">U</div>
+          <div style="min-width: 0;">
+            <div class="user-name-text" id="sidebarUserName">Client User</div>
+            <div class="user-email-text" id="sidebarUserEmail">user@example.com</div>
+          </div>
+        </div>
+        <button class="btn btn-outline btn-sm btn-block" id="btnLogoutSidebar">
+          <i class="fa-solid fa-right-from-bracket"></i> Logout
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav">
+      <a class="mobile-nav-item active" data-target="view-home">
+        <i class="fa-solid fa-house"></i>
+        <span>Home</span>
+      </a>
+      <a class="mobile-nav-item" data-target="view-slots">
+        <i class="fa-solid fa-map-location-dot"></i>
+        <span>Find</span>
+      </a>
+      <a class="mobile-nav-item" data-target="view-active">
+        <i class="fa-solid fa-bookmark"></i>
+        <span>Reservation</span>
+      </a>
+      <a class="mobile-nav-item" data-target="view-vehicles">
+        <i class="fa-solid fa-car-side"></i>
+        <span>Vehicles</span>
+      </a>
+      <a class="mobile-nav-item" data-target="view-profile">
+        <i class="fa-solid fa-user"></i>
+        <span>Profile</span>
+      </a>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="client-main">
+
+      <!-- Top Header Navbar -->
+      <header class="client-topbar">
+        <div class="topbar-left">
+          <button class="sidebar-toggle-btn" id="btnSidebarToggle">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="page-title" id="pageTitle">Smart Parking</div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Logged out actions -->
+          <div id="loggedOutActions" style="display: flex; gap: 0.75rem;">
+            <a href="/client/login" class="btn btn-outline btn-sm" id="btnHeaderLogin">
+              <i class="fa-solid fa-right-to-bracket"></i> Login
+            </a>
+            <a href="/client/register" class="btn btn-primary btn-sm" id="btnHeaderRegister">
+              <i class="fa-solid fa-user-plus"></i> Register
+            </a>
+          </div>
+
+          <!-- Logged in actions -->
+          <div id="loggedInActions" style="display: none; align-items: center; gap: 0.75rem;">
+            <span style="font-size: 0.88rem; font-weight: 700; color: var(--text-main);">
+              Hi, <span id="headerUserName" style="color: var(--primary);">User</span>!
+            </span>
+            <button class="btn btn-outline btn-sm" id="btnHeaderLogout">
+              <i class="fa-solid fa-right-from-bracket"></i> Logout
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Content Views Body -->
+      <div class="content-body">
+
+        <!-- 1. VIEW: CLIENT HOME / DASHBOARD -->
+        <section class="page-view active" id="view-home">
+          <!-- Premium Hero Section (Abstract Grid Visual) -->
+          <div class="hero-card">
+            <div class="hero-content">
+              <div class="hero-badge">
+                <i class="fa-solid fa-qrcode"></i> Smart & Contactless Parking
+              </div>
+              <h1 class="hero-headline">
+                Park Smarter.<br>
+                <span class="hero-highlight">Arrive Stress-Free.</span>
+              </h1>
+              <p class="hero-subtext">
+                Find, reserve and manage your parking spot with ease.
+              </p>
+              <div class="hero-actions">
+                <button class="btn btn-success-lg" id="btnHomeFindParkingCTA">
+                  <i class="fa-solid fa-magnifying-glass"></i> Find Parking
+                </button>
+              </div>
+            </div>
+            
+            <!-- Abstract Modern Smart Parking Indicator Card (No Car Image) -->
+            <div class="hero-image-wrapper">
+              <div class="hero-abstract-card">
+                <div class="hero-grid-header">
+                  <span class="grid-title"><i class="fa-solid fa-map-location-dot"></i> Live Parking Overview</span>
+                  <span class="grid-badge"><i class="fa-solid fa-signal text-success"></i> Connected</span>
+                </div>
+                <div class="hero-grid-visual">
+                  <div class="visual-slot available">
+                    <span class="visual-num">A-101</span>
+                    <span class="visual-status">AVAILABLE</span>
+                  </div>
+                  <div class="visual-slot reserved">
+                    <span class="visual-num">A-102</span>
+                    <span class="visual-status">RESERVED</span>
+                  </div>
+                  <div class="visual-slot occupied">
+                    <span class="visual-num">A-103</span>
+                    <span class="visual-status">OCCUPIED</span>
+                  </div>
+                  <div class="visual-slot available">
+                    <span class="visual-num">B-201</span>
+                    <span class="visual-status">AVAILABLE</span>
+                  </div>
+                </div>
+                <div class="hero-grid-footer">
+                  <span><i class="fa-solid fa-shield-halved text-success"></i> Real Camera QR Code Verification</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Useful Summary Cards -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">Available Slots</div>
+                <div class="stat-value" style="color: var(--primary);" id="dashStatAvailable">0</div>
+              </div>
+              <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+            </div>
+
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">My Active Reservation</div>
+                <div class="stat-value" style="color: var(--warning);" id="dashStatReservations">0</div>
+              </div>
+              <div class="stat-icon yellow"><i class="fa-solid fa-bookmark"></i></div>
+            </div>
+
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">Active Parking</div>
+                <div class="stat-value" style="color: var(--secondary);" id="dashStatActive">0</div>
+              </div>
+              <div class="stat-icon blue"><i class="fa-solid fa-car"></i></div>
+            </div>
+
+            <div class="stat-card">
+              <div>
+                <div class="stat-label">My Vehicles</div>
+                <div class="stat-value" id="dashStatVehicles">0</div>
+              </div>
+              <div class="stat-icon red"><i class="fa-solid fa-id-card"></i></div>
+            </div>
+          </div>
+
+          <!-- Active Reservation / Parking Highlight -->
+          <div id="dashActiveHighlightWrapper">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- 2. VIEW: FIND PARKING -->
+        <section class="page-view" id="view-slots">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i class="fa-solid fa-map-location-dot" style="color: var(--primary);"></i> Available Parking Slots
+              </div>
+              <button class="btn btn-outline btn-sm" id="btnRefreshSlotsPage">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+            </div>
+            
+            <!-- Clear Visual Status Indicators -->
+            <div style="display: flex; gap: 1.25rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+              <span class="status-badge available"><i class="fa-solid fa-circle"></i> Available</span>
+              <span class="status-badge reserved"><i class="fa-solid fa-circle"></i> Reserved</span>
+              <span class="status-badge occupied"><i class="fa-solid fa-circle"></i> Occupied</span>
+            </div>
+
+            <div class="slots-grid" id="findSlotsGrid">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. VIEW: MY RESERVATION / ACTIVE PARKING -->
+        <section class="page-view" id="view-active">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i class="fa-solid fa-bookmark" style="color: var(--primary);"></i> My Active Reservation & Parking
+              </div>
+              <button class="btn btn-outline btn-sm" id="btnRefreshActive">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+            </div>
+
+            <div id="activeParkingsContainer">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. VIEW: MY VEHICLES -->
+        <section class="page-view" id="view-vehicles">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
+            <h2 style="font-size: 1.3rem; font-weight: 800;">My Registered Vehicles</h2>
+            <button class="btn btn-primary" id="btnOpenAddVehicleModal">
+              <i class="fa-solid fa-plus"></i> + Add Vehicle
+            </button>
+          </div>
+
+          <div class="vehicles-grid" id="myVehiclesGrid">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- 5. VIEW: PARKING HISTORY -->
+        <section class="page-view" id="view-history">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i> Parking History
+              </div>
+              <button class="btn btn-outline btn-sm" id="btnRefreshHistory">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+            </div>
+
+            <!-- Desktop View: Table -->
+            <div class="table-wrapper desktop-table-view">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Slot #</th>
+                    <th>Vehicle</th>
+                    <th>Entry Time</th>
+                    <th>Exit Time</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th>Fee (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="clientHistoryTableBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile View: Cards -->
+            <div class="history-cards-mobile" id="clientHistoryCardsMobile">
+              <!-- Dynamically populated for mobile -->
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. VIEW: PROFILE -->
+        <section class="page-view" id="view-profile">
+          <div class="panel" style="max-width: 500px; margin: 0 auto;">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i class="fa-solid fa-user" style="color: var(--primary);"></i> My Account Profile
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.75rem; background: var(--primary-light); padding: 1.25rem; border-radius: var(--radius-md);">
+              <div class="user-avatar-circle" id="profileBigAvatar" style="width: 56px; height: 56px; font-size: 1.5rem;">
+                U
+              </div>
+              <div>
+                <h3 id="profileFullName" style="font-size: 1.2rem; font-weight: 800; color: var(--text-main);">Client User</h3>
+                <p id="profileEmail" class="text-muted" style="font-size: 0.88rem;">user@example.com</p>
+                <span class="status-badge available" style="margin-top: 0.4rem; display: inline-block;">Customer Account</span>
+              </div>
+            </div>
+
+            <button class="btn btn-danger btn-block" id="btnProfileLogout">
+              <i class="fa-solid fa-right-from-bracket"></i> Logout of Account
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- AUTHENTICATION MODAL -->
+  <div class="modal-overlay" id="clientAuthModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.5rem; font-weight: 800; font-size: 1.15rem;">
+          <i class="fa-solid fa-square-parking" style="color: var(--primary);"></i> Smart Parking Customer
+        </div>
+        <button class="modal-close" id="btnCloseAuthModal">&times;</button>
+      </div>
+
+      <!-- Login Sub-View -->
+      <div id="clientLoginSubView">
+        <h2 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.25rem;">Sign In</h2>
+        <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1.25rem;">Access your vehicle and parking dashboard</p>
+
+        <form id="formClientLogin">
+          <div class="form-group">
+            <label class="form-label" for="clientLoginEmail">Email Address</label>
+            <input type="email" class="form-input" id="clientLoginEmail" placeholder="user@example.com" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="clientLoginPassword">Password</label>
+            <input type="password" class="form-input" id="clientLoginPassword" placeholder="••••••••" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">
+            <i class="fa-solid fa-right-to-bracket"></i> Sign In
+          </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1.25rem; font-size: 0.88rem;" class="text-muted">
+          Don't have an account? <span style="color: var(--primary); font-weight: 700; cursor: pointer;" id="btnSwitchToRegister">Register Here</span>
+        </div>
+      </div>
+
+      <!-- Register Sub-View -->
+      <div id="clientRegisterSubView" style="display: none;">
+        <h2 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.25rem;">Create Account</h2>
+        <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1.25rem;">Register to reserve parking spots easily</p>
+
+        <form id="formClientRegister">
+          <div class="form-group">
+            <label class="form-label" for="clientRegName">Full Name</label>
+            <input type="text" class="form-input" id="clientRegName" placeholder="e.g. John Doe" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="clientRegEmail">Email Address</label>
+            <input type="email" class="form-input" id="clientRegEmail" placeholder="user@example.com" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="clientRegPassword">Password</label>
+            <input type="password" class="form-input" id="clientRegPassword" placeholder="Minimum 6 characters" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="clientRegConfirmPassword">Confirm Password</label>
+            <input type="password" class="form-input" id="clientRegConfirmPassword" placeholder="Re-enter password" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">
+            <i class="fa-solid fa-user-plus"></i> Create Account
+          </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1.25rem; font-size: 0.88rem;" class="text-muted">
+          Already have an account? <span style="color: var(--primary); font-weight: 700; cursor: pointer;" id="btnSwitchToLogin">Sign In</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- BOOKING CONFIRMATION MODAL -->
+  <div class="modal-overlay" id="bookingModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem;">
+          <i class="fa-solid fa-bookmark" style="color: var(--primary);"></i> Confirm Reservation: <span id="bookingModalSlotNum" style="color: var(--primary);"></span>
+        </h3>
+        <button class="modal-close" id="btnCloseBookingModal">&times;</button>
+      </div>
+
+      <form id="formModalBooking">
+        <input type="hidden" id="modalBookingSlotId">
+        
+        <div class="form-group">
+          <label class="form-label" for="modalSelectVehicle">Select Registered Vehicle</label>
+          <select class="form-select" id="modalSelectVehicle" required>
+            <option value="">-- Select Your Vehicle --</option>
+          </select>
+        </div>
+
+        <div style="background: var(--primary-light); border: 1px solid var(--primary-border); padding: 1rem; border-radius: var(--radius-md); font-size: 0.88rem; margin-bottom: 1.25rem; line-height: 1.6;">
+          <p style="margin-bottom: 0.4rem;"><strong><i class="fa-solid fa-circle-info" style="color: var(--primary);"></i> Reservation Details:</strong></p>
+          <p>• Slot: <strong id="modalSlotLabel">A-101</strong></p>
+          <p>• Parking Rate: ₹20 1st hour, ₹10/hr after.</p>
+          <p>• Cancellation Fee: <strong>₹20 cancellation fee applies</strong> if cancelled.</p>
+          <p style="margin-top: 0.4rem; color: var(--primary); font-weight: 700;">
+            <i class="fa-solid fa-clock"></i> Your parking timer will NOT start until you arrive and click "Start Parking".
+          </p>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fa-solid fa-square-check"></i> Confirm Reservation
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- START PARKING / CAMERA QR SCANNER MODAL -->
+  <div class="modal-overlay" id="startParkingModal">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; color: var(--primary);">
+          <i class="fa-solid fa-camera"></i> Scan QR Code via Camera
+        </h3>
+        <button class="modal-close" id="btnCloseStartParkingModal">&times;</button>
+      </div>
+
+      <div style="text-align: center; margin-bottom: 1.25rem;">
+        <!-- Real Camera Viewport Container -->
+        <div id="qrScannerReaderWrapper" style="background: #0f172a; border-radius: var(--radius-md); overflow: hidden; position: relative; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5rem;">
+          <div id="qrScannerReader" style="width: 100%; max-width: 320px;"></div>
+          <div id="qrScannerStatusMsg" class="text-muted" style="font-size: 0.85rem; color: #94a3b8; padding: 0.5rem; text-align: center;">
+            <i class="fa-solid fa-camera text-primary" style="font-size: 1.5rem; margin-bottom: 0.4rem;"></i><br>
+            Click "Start Camera Scanner" to allow camera access and scan the slot's QR code.
+          </div>
+        </div>
+
+        <div style="background: var(--bg-app); border: 1px solid var(--border-color); padding: 0.85rem 1rem; border-radius: var(--radius-md); text-align: left; font-size: 0.88rem; margin-top: 1rem; line-height: 1.7;">
+          <p>• <strong>Assigned Slot:</strong> <span id="startModalSlotNum" style="color: var(--primary); font-weight: 800;">A-101</span></p>
+          <p>• <strong>Vehicle Number:</strong> <span id="startModalVehNum" style="font-family: monospace; font-weight: 800;">MP07AB1234</span></p>
+          <p>• <strong>QR Token:</strong> <span id="startModalQrToken" style="font-family: monospace; font-weight: 700; color: var(--primary);">QR-PARK-A101</span></p>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem;">
+        <button class="btn btn-outline btn-block" id="btnDismissStartModal">Cancel</button>
+        <button class="btn btn-primary btn-block" id="btnStartCameraScan">
+          <i class="fa-solid fa-camera"></i> Start Camera Scanner
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CANCELLATION CONFIRMATION MODAL -->
+  <div class="modal-overlay" id="cancelModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; color: var(--danger);">
+          <i class="fa-solid fa-triangle-exclamation"></i> Cancel Reservation?
+        </h3>
+        <button class="modal-close" id="btnCloseCancelModal">&times;</button>
+      </div>
+
+      <div style="margin-bottom: 1.5rem; font-size: 0.92rem;">
+        <div style="background: var(--bg-app); border: 1px solid var(--border-color); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; line-height: 1.6;">
+          <p>• <strong>Reservation Slot:</strong> <span id="cancelModalSlot">A-101</span></p>
+          <p>• <strong>Cancellation Fee:</strong> ₹20</p>
+        </div>
+
+        <div style="background: var(--danger-light); border: 1px solid #fca5a5; padding: 0.85rem; border-radius: var(--radius-md); color: #991b1b; font-weight: 700; font-size: 0.88rem;">
+          <i class="fa-solid fa-circle-exclamation"></i> ₹20 cancellation fee will apply.
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem;">
+        <button class="btn btn-outline btn-block" id="btnDismissCancelModal">Keep Reservation</button>
+        <button class="btn btn-danger btn-block" id="btnConfirmCancelBooking">Confirm Cancellation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD VEHICLE MODAL -->
+  <div class="modal-overlay" id="addVehicleModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem;">
+          <i class="fa-solid fa-plus-circle" style="color: var(--primary);"></i> + Add Vehicle
+        </h3>
+        <button class="modal-close" id="btnCloseAddVehModal">&times;</button>
+      </div>
+
+      <form id="formModalAddVehicle">
+        <div class="form-group">
+          <label class="form-label" for="modalVehNumber">Vehicle Number</label>
+          <input type="text" class="form-input" id="modalVehNumber" placeholder="e.g. MP07AB1234" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="modalVehType">Vehicle Type</label>
+          <select class="form-select" id="modalVehType" required>
+            <option value="Car">Car (4-Wheeler)</option>
+            <option value="Bike">Bike (2-Wheeler)</option>
+            <option value="SUV">SUV</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="modalVehContact">Contact Number</label>
+          <input type="text" class="form-input" id="modalVehContact" placeholder="e.g. 9876543210" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fa-solid fa-plus"></i> Save Vehicle
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- EXIT CHECKOUT RECEIPT MODAL -->
+  <div class="modal-overlay" id="clientExitModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem;">
+          <i class="fa-solid fa-receipt" style="color: var(--warning);"></i> Exit Parking Checkout
+        </h3>
+        <button class="modal-close" id="btnCloseExitModal">&times;</button>
+      </div>
+
+      <div id="exitReceiptContainer" style="margin-bottom: 1.25rem;">
+        <!-- Dynamically populated -->
+      </div>
+
+      <button class="btn btn-danger btn-block" id="btnConfirmClientExit">
+        <i class="fa-solid fa-right-from-bracket"></i> Confirm Exit & Release Slot
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="clientToastContainer"></div>
+
+  <!-- Scripts -->
+  <script src="/js/html5-qrcode.min.js"></script>
+  <script src="/js/client-api.js"></script>
+  <script src="/js/client-main.js"></script>
+</body>
+</html>

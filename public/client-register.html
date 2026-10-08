@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Registration - Smart Parking</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Client CSS (Absolute Path from Root) -->
+  <link rel="stylesheet" href="/css/client.css">
+</head>
+<body class="auth-body-wrapper">
+
+  <div class="auth-page-wrapper">
+    <div class="auth-card">
+      
+      <!-- Top Branding -->
+      <div class="auth-brand">
+        <div class="brand-icon">
+          <i class="fa-solid fa-square-parking"></i>
+        </div>
+        <div>
+          <div class="brand-title">Smart Parking</div>
+          <div class="brand-subtitle">Customer Portal</div>
+        </div>
+      </div>
+
+      <!-- Registration Title & Subtitle -->
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <h1 style="font-size: 1.4rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem; letter-spacing: -0.02em;">Create Your Account</h1>
+        <p class="text-muted" style="font-size: 0.88rem;">Join Smart Parking and manage your parking easily.</p>
+      </div>
+
+      <!-- Registration Form -->
+      <form id="formStandaloneRegister" style="width: 100%;">
+        <div class="form-group">
+          <label class="form-label" for="regName">Full Name</label>
+          <div class="password-input-wrapper">
+            <input type="text" class="form-input" id="regName" placeholder="e.g. John Doe" required style="padding-left: 2.5rem;">
+            <i class="fa-solid fa-user" style="position: absolute; left: 0.9rem; color: var(--text-muted); font-size: 0.95rem;"></i>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regEmail">Email Address</label>
+          <div class="password-input-wrapper">
+            <input type="email" class="form-input" id="regEmail" placeholder="user@example.com" required style="padding-left: 2.5rem;">
+            <i class="fa-solid fa-envelope" style="position: absolute; left: 0.9rem; color: var(--text-muted); font-size: 0.95rem;"></i>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regPassword">Password</label>
+          <div class="password-input-wrapper">
+            <input type="password" class="form-input" id="regPassword" placeholder="Minimum 6 characters" required style="padding-left: 2.5rem; padding-right: 2.5rem;">
+            <i class="fa-solid fa-lock" style="position: absolute; left: 0.9rem; color: var(--text-muted); font-size: 0.95rem;"></i>
+            <button type="button" class="password-toggle-btn" id="btnToggleRegPassword" title="Toggle Password Visibility">
+              <i class="fa-solid fa-eye" id="regEyeIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regConfirmPassword">Confirm Password</label>
+          <div class="password-input-wrapper">
+            <input type="password" class="form-input" id="regConfirmPassword" placeholder="Re-enter password" required style="padding-left: 2.5rem;">
+            <i class="fa-solid fa-shield-halved" style="position: absolute; left: 0.9rem; color: var(--text-muted); font-size: 0.95rem;"></i>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="btnRegSubmit" style="font-size: 1rem; padding: 0.8rem; margin-top: 1.25rem;">
+          <i class="fa-solid fa-user-plus"></i> Create Account
+        </button>
+      </form>
+
+      <!-- Bottom Login Link -->
+      <div style="text-align: center; margin-top: 1.5rem; font-size: 0.88rem;" class="text-muted">
+        Already have an account? <a href="/client/login" style="color: var(--primary); font-weight: 700; text-decoration: none; margin-left: 0.25rem;">Login</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="clientToastContainer"></div>
+
+  <!-- Client API Script (Absolute Path from Root) -->
+  <script src="/js/client-api.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('formStandaloneRegister');
+      const nameInput = document.getElementById('regName');
+      const emailInput = document.getElementById('regEmail');
+      const passwordInput = document.getElementById('regPassword');
+      const confirmInput = document.getElementById('regConfirmPassword');
+      const btnToggleRegPassword = document.getElementById('btnToggleRegPassword');
+      const regEyeIcon = document.getElementById('regEyeIcon');
+      const btnSubmit = document.getElementById('btnRegSubmit');
+
+      // Password eye toggle
+      btnToggleRegPassword.addEventListener('click', () => {
+        const isPassword = passwordInput.type === 'password';
+        passwordInput.type = isPassword ? 'text' : 'password';
+        regEyeIcon.className = isPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = nameInput.value.trim();
+        const email = emailInput.value.trim();
+        const password = passwordInput.value;
+        const confirmPassword = confirmInput.value;
+
+        if (!name) {
+          showToast('Please enter your name.', 'warning');
+          return;
+        }
+
+        if (!email) {
+          showToast('Please enter a valid email address.', 'warning');
+          return;
+        }
+
+        if (!password || password.length < 6) {
+          showToast('Password must be at least 6 characters long.', 'warning');
+          return;
+        }
+
+        if (password !== confirmPassword) {
+          showToast('Passwords do not match.', 'error');
+          return;
+        }
+
+        btnSubmit.disabled = true;
+        btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
+
+        try {
+          const res = await ClientAuthAPI.register(name, email, password, confirmPassword);
+          if (res.success) {
+            localStorage.setItem('smart_parking_client_token', res.token);
+            localStorage.setItem('smart_parking_client_user', JSON.stringify(res.user));
+            showToast('Registration successful! Redirecting...', 'success');
+            setTimeout(() => {
+              const urlParams = new URLSearchParams(window.location.search);
+              const pendingScan = sessionStorage.getItem('smart_parking_pending_scan');
+              const targetRedirect = urlParams.get('redirect') || pendingScan;
+              if (targetRedirect) {
+                sessionStorage.removeItem('smart_parking_pending_scan');
+                window.location.href = targetRedirect;
+              } else {
+                window.location.href = '/client';
+              }
+            }, 700);
+          }
+        } catch (err) {
+          showToast(err.message || 'Registration failed.', 'error');
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Account';
+        }
+      });
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('clientToastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        let icon = type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info';
+        toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 250);
+        }, 3500);
+      }
+    });
+  </script>
+</body>
+</html>

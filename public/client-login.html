@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Sign In - Smart Parking</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Client CSS (Absolute Path from Root) -->
+  <link rel="stylesheet" href="/css/client.css">
+</head>
+<body class="auth-body-wrapper">
+
+  <div class="auth-page-wrapper">
+    <div class="auth-card">
+      
+      <!-- Top Branding -->
+      <div class="auth-brand">
+        <div class="brand-icon">
+          <i class="fa-solid fa-square-parking"></i>
+        </div>
+        <div>
+          <div class="brand-title">Smart Parking</div>
+          <div class="brand-subtitle">Customer Portal</div>
+        </div>
+      </div>
+
+      <!-- Welcome Title & Subtitle -->
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <h1 style="font-size: 1.4rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem; letter-spacing: -0.02em;">Welcome Back</h1>
+        <p class="text-muted" style="font-size: 0.88rem;">Login to your Smart Parking account</p>
+      </div>
+
+      <!-- Login Form -->
+      <form id="formStandaloneLogin" style="width: 100%;">
+        <div class="form-group">
+          <label class="form-label" for="loginEmail">Email Address</label>
+          <div class="password-input-wrapper">
+            <input type="email" class="form-input" id="loginEmail" placeholder="user@example.com" required style="padding-left: 2.5rem;">
+            <i class="fa-solid fa-envelope" style="position: absolute; left: 0.9rem; color: var(--text-muted); font-size: 0.95rem;"></i>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+            <label class="form-label" for="loginPassword" style="margin-bottom: 0;">Password</label>
+            <a href="#" id="btnForgotPassword" style="font-size: 0.8rem; color: var(--primary); text-decoration: none; font-weight: 700;">Forgot Password?</a>
+          </div>
+          <div class="password-input-wrapper">
+            <input type="password" class="form-input" id="loginPassword" placeholder="••••••••" required style="padding-left: 2.5rem; padding-right: 2.5rem;">
+            <i class="fa-solid fa-lock" style="position: absolute; left: 0.9rem; color: var(--text-muted); font-size: 0.95rem;"></i>
+            <button type="button" class="password-toggle-btn" id="btnTogglePassword" title="Toggle Password Visibility">
+              <i class="fa-solid fa-eye" id="passwordEyeIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="btnLoginSubmit" style="font-size: 1rem; padding: 0.8rem; margin-top: 1.25rem;">
+          <i class="fa-solid fa-right-to-bracket"></i> Login
+        </button>
+      </form>
+
+      <!-- Bottom Registration Link -->
+      <div style="text-align: center; margin-top: 1.5rem; font-size: 0.88rem;" class="text-muted">
+        Don't have an account? <a href="/client/register" style="color: var(--primary); font-weight: 700; text-decoration: none; margin-left: 0.25rem;">Create Account</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="clientToastContainer"></div>
+
+  <!-- Client API Script (Absolute Path from Root) -->
+  <script src="/js/client-api.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('formStandaloneLogin');
+      const emailInput = document.getElementById('loginEmail');
+      const passwordInput = document.getElementById('loginPassword');
+      const btnTogglePassword = document.getElementById('btnTogglePassword');
+      const passwordEyeIcon = document.getElementById('passwordEyeIcon');
+      const btnSubmit = document.getElementById('btnLoginSubmit');
+      const btnForgot = document.getElementById('btnForgotPassword');
+
+      // Password eye toggle
+      btnTogglePassword.addEventListener('click', () => {
+        const isPassword = passwordInput.type === 'password';
+        passwordInput.type = isPassword ? 'text' : 'password';
+        passwordEyeIcon.className = isPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+      });
+
+      if (btnForgot) {
+        btnForgot.addEventListener('click', (e) => {
+          e.preventDefault();
+          showToast('Please contact support or register a new account.', 'info');
+        });
+      }
+
+      // Preserve redirect parameter on Register link if present
+      const urlParams = new URLSearchParams(window.location.search);
+      const redirectUrlParam = urlParams.get('redirect') || sessionStorage.getItem('smart_parking_pending_scan');
+      const linkToRegister = document.querySelector('a[href="/client/register"]');
+      if (linkToRegister && redirectUrlParam) {
+        linkToRegister.href = `/client/register?redirect=${encodeURIComponent(redirectUrlParam)}`;
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = emailInput.value.trim();
+        const password = passwordInput.value.trim();
+
+        if (!email) {
+          showToast('Please enter your email address.', 'warning');
+          return;
+        }
+
+        if (!password) {
+          showToast('Please enter your password.', 'warning');
+          return;
+        }
+
+        btnSubmit.disabled = true;
+        btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Logging in...';
+
+        try {
+          const res = await ClientAuthAPI.login(email, password);
+          if (res.success) {
+            localStorage.setItem('smart_parking_client_token', res.token);
+            localStorage.setItem('smart_parking_client_user', JSON.stringify(res.user));
+            showToast(`Welcome back, ${res.user.name}! Redirecting...`, 'success');
+            setTimeout(() => {
+              const pendingScan = sessionStorage.getItem('smart_parking_pending_scan');
+              const targetRedirect = redirectUrlParam || pendingScan;
+              if (targetRedirect) {
+                sessionStorage.removeItem('smart_parking_pending_scan');
+                window.location.href = targetRedirect;
+              } else {
+                window.location.href = '/client';
+              }
+            }, 700);
+          }
+        } catch (err) {
+          showToast(err.message || 'Login failed. Please check your credentials.', 'error');
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Login';
+        }
+      });
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('clientToastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        let icon = type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info';
+        toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 250);
+        }, 3500);
+      }
+    });
+  </script>
+</body>
+</html>

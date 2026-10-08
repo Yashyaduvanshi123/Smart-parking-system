@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Parking System - Admin Portal</title>
+  <!-- Vanilla CSS Stylesheet -->
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+  <!-- Full App Layout Wrapper -->
+  <div class="app-layout">
+    
+    <!-- Clean Green + White Sidebar Navigation -->
+    <aside class="sidebar" id="appSidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <i class="fa-solid fa-square-parking"></i>
+        </div>
+        <div class="sidebar-title">Smart Parking</div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="#section-overview" class="nav-item active" id="navDash">
+          <i class="fa-solid fa-chart-line"></i> Dashboard
+        </a>
+        <a href="#section-slots" class="nav-item">
+          <i class="fa-solid fa-map-location-dot"></i> Parking Slots
+        </a>
+        <a href="#section-entry" class="nav-item">
+          <i class="fa-solid fa-right-to-bracket"></i> Parking Entry
+        </a>
+        <a href="#section-vehicles" class="nav-item">
+          <i class="fa-solid fa-car-side"></i> Vehicles
+        </a>
+        <a href="#section-records" class="nav-item">
+          <i class="fa-solid fa-clock-rotate-left"></i> Parking Records
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-outline" id="btnLogoutSidebar" style="border-color: var(--border-color); color: var(--text-main);">
+          <i class="fa-solid fa-right-from-bracket"></i> Logout
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Container -->
+    <div class="main-wrapper">
+      
+      <!-- Top Clean White Navbar -->
+      <header class="top-navbar" id="topNavbar">
+        <div style="display: flex; align-items: center; gap: 1rem;">
+          <button class="mobile-toggle" id="btnSidebarToggle">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="page-header-info">
+            <h1 id="pageTitleHeading">Dashboard Overview</h1>
+            <p>Smart Parking Management Portal</p>
+          </div>
+        </div>
+
+        <div class="navbar-user" id="navUserInfo" style="display: none;">
+          <div class="user-pill">
+            <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
+            <span>Admin: <strong id="adminUsername">Admin User</strong></span>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btnLogout">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Dashboard Workspace -->
+      <main class="page-content" id="dashboardMain" style="display: none;">
+        
+        <!-- Key Metrics / Statistics Cards -->
+        <section class="stats-grid" id="section-overview">
+          <div class="stat-card">
+            <div class="stat-info">
+              <h3>Total Slots</h3>
+              <div class="stat-number" id="statTotalSlots">0</div>
+            </div>
+            <div class="stat-icon-wrapper total">
+              <i class="fa-solid fa-border-all"></i>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-info">
+              <h3>Available Slots</h3>
+              <div class="stat-number text-success" id="statAvailableSlots">0</div>
+            </div>
+            <div class="stat-icon-wrapper available">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-info">
+              <h3>Occupied Slots</h3>
+              <div class="stat-number text-danger" id="statOccupiedSlots">0</div>
+            </div>
+            <div class="stat-icon-wrapper occupied">
+              <i class="fa-solid fa-car-side"></i>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-info">
+              <h3>Registered Vehicles</h3>
+              <div class="stat-number" id="statTotalVehicles">0</div>
+            </div>
+            <div class="stat-icon-wrapper vehicles">
+              <i class="fa-solid fa-id-card"></i>
+            </div>
+          </div>
+        </section>
+
+        <!-- Two-Column Main Content Layout -->
+        <div class="dashboard-grid">
+          
+          <!-- Left Area: Parking Slots Map Grid & Records Table -->
+          <div style="display: flex; flex-direction: column; gap: 1.5rem; min-width: 0;">
+            
+            <!-- Real-time Parking Slots Grid Map -->
+            <section class="panel" id="section-slots">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i class="fa-solid fa-map-location-dot text-success"></i> Real-time Parking Slots Grid
+                </div>
+                <button class="btn btn-outline btn-sm" id="btnRefreshSlots">
+                  <i class="fa-solid fa-rotate"></i> Refresh
+                </button>
+              </div>
+              <p class="text-muted" style="font-size: 0.82rem; margin-bottom: 0.75rem;">
+                Click on any <strong class="text-success">AVAILABLE</strong> slot to assign entry, or an <strong class="text-danger">OCCUPIED</strong> slot to process exit checkout.
+              </p>
+
+              <!-- Dynamic Slots Container Grid -->
+              <div class="slots-container" id="slotsContainer">
+                <!-- Dynamically populated via Vanilla JS -->
+              </div>
+            </section>
+
+            <!-- Parking Activity Records Table -->
+            <section class="panel" id="section-records">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i> Parking Activity Logs
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Record #</th>
+                      <th>Vehicle Number</th>
+                      <th>Owner</th>
+                      <th>Slot #</th>
+                      <th>Entry Time</th>
+                      <th>Exit Time</th>
+                      <th>Duration</th>
+                      <th>Fee (₹)</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recordsTableBody">
+                    <!-- Dynamically populated via Vanilla JS -->
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right Area: Control Panel Form Cards -->
+          <div style="display: flex; flex-direction: column; gap: 1.5rem; min-width: 0;">
+            
+            <!-- 1. Vehicle Parking Entry Form -->
+            <section class="panel" id="section-entry">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i class="fa-solid fa-right-to-bracket text-success"></i> Vehicle Parking Entry
+                </div>
+              </div>
+              <form id="formParkingEntry">
+                <div class="form-group">
+                  <label class="form-label" for="entryVehicleSelect">Select Registered Vehicle</label>
+                  <select class="form-select" id="entryVehicleSelect" required>
+                    <option value="">-- Choose Vehicle --</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="entrySlotSelect">Select Available Slot</label>
+                  <select class="form-select" id="entrySlotSelect" required>
+                    <option value="">-- Choose Available Slot --</option>
+                  </select>
+                </div>
+
+                <button type="submit" class="btn btn-success mt-3">
+                  <i class="fa-solid fa-square-check"></i> Assign Slot & Park
+                </button>
+              </form>
+            </section>
+
+            <!-- 2. Register New Vehicle Form -->
+            <section class="panel" id="section-vehicles">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i class="fa-solid fa-car-tunnel" style="color: var(--primary);"></i> Register New Vehicle
+                </div>
+              </div>
+              <form id="formRegisterVehicle">
+                <div class="form-group">
+                  <label class="form-label" for="regVehicleNumber">Vehicle Number</label>
+                  <input type="text" class="form-input" id="regVehicleNumber" placeholder="e.g. MH-12-AB-1234" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="regVehicleType">Vehicle Type</label>
+                  <select class="form-select" id="regVehicleType" required>
+                    <option value="Car">Car</option>
+                    <option value="Bike">Bike (2-Wheeler)</option>
+                    <option value="SUV">SUV</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="regOwnerName">Owner Name</label>
+                  <input type="text" class="form-input" id="regOwnerName" placeholder="e.g. John Doe" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="regOwnerContact">Contact Number</label>
+                  <input type="text" class="form-input" id="regOwnerContact" placeholder="e.g. 9876543210" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                  <i class="fa-solid fa-plus"></i> Save Vehicle
+                </button>
+              </form>
+            </section>
+
+            <!-- 3. Add Parking Slot Form -->
+            <section class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i class="fa-solid fa-square-plus" style="color: var(--primary);"></i> Create Parking Slot
+                </div>
+              </div>
+              <form id="formCreateSlot">
+                <div class="form-group">
+                  <label class="form-label" for="newSlotNumber">Slot Number</label>
+                  <input type="text" class="form-input" id="newSlotNumber" placeholder="e.g. A-106" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="newSlotType">Slot Type</label>
+                  <select class="form-select" id="newSlotType" required>
+                    <option value="Four Wheeler">Four Wheeler</option>
+                    <option value="Two Wheeler">Two Wheeler</option>
+                  </select>
+                </div>
+
+                <button type="submit" class="btn btn-outline" style="border-color: var(--primary); color: var(--primary);">
+                  <i class="fa-solid fa-plus-square"></i> Add Slot
+                </button>
+              </form>
+            </section>
+
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Admin Authentication Modal Dialog -->
+  <div class="modal-overlay active" id="loginOverlay">
+    <div class="modal-card" style="max-width: 420px;">
+      
+      <!-- Top Brand Header -->
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <div class="sidebar-logo" style="margin: 0 auto 0.75rem; width: 48px; height: 48px; font-size: 1.4rem;">
+          <i class="fa-solid fa-square-parking"></i>
+        </div>
+        <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">Smart Parking Portal</div>
+      </div>
+
+      <!-- 1. LOGIN VIEW -->
+      <div id="loginView">
+        <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.25rem;">Welcome Back</h2>
+        <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1.25rem;">Sign in to access your parking admin dashboard</p>
+
+        <form id="formLogin">
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">Email Address or Username</label>
+            <input type="text" class="form-input" id="loginEmail" placeholder="admin@smartparking.com or admin" value="admin@smartparking.com" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <input type="password" class="form-input" id="loginPassword" placeholder="••••••••" value="admin123" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="btnLoginSubmit" style="font-size: 0.95rem; padding: 0.75rem;">
+            <i class="fa-solid fa-right-to-bracket"></i> Login
+          </button>
+        </form>
+
+        <div class="divider"><span>OR</span></div>
+
+        <!-- Google OAuth Button -->
+        <a href="/api/auth/google" class="btn btn-google" id="btnGoogleLogin">
+          <svg width="18" height="18" viewBox="0 0 18 18" style="margin-right: 0.5rem;">
+            <path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.41-1.57-5.13-3.74L.97 13.04C2.45 15.98 5.48 18 9 18z"/>
+            <path fill="#FBBC05" d="M3.87 10.78c-.18-.53-.28-1.09-.28-1.78s.1-1.25.28-1.78L.97 4.96C.35 6.19 0 7.56 0 9s.35 2.81.97 4.04l2.9-2.26z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0 5.48 0 2.45 2.02.97 4.96l2.9 2.26C4.59 5.05 6.62 3.58 9 3.58z"/>
+          </svg>
+          Continue with Google
+        </a>
+
+        <div style="text-align: center; margin-top: 1.25rem; font-size: 0.85rem;" class="text-muted">
+          New admin? <span class="text-link" id="btnToggleRegister">Create Account</span>
+        </div>
+      </div>
+
+      <!-- 2. CREATE ACCOUNT REGISTER VIEW -->
+      <div id="registerView" style="display: none;">
+        <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.25rem;">Create Admin Account</h2>
+        <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1.25rem;">Register new administrator credentials</p>
+
+        <form id="formRegisterAdmin">
+          <div class="form-group">
+            <label class="form-label" for="regName">Full Name</label>
+            <input type="text" class="form-input" id="regName" placeholder="e.g. Sarah Jenkins" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regEmail">Email Address</label>
+            <input type="email" class="form-input" id="regEmail" placeholder="admin@domain.com" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regPassword">Password</label>
+            <input type="password" class="form-input" id="regPassword" placeholder="Minimum 6 characters" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regConfirmPassword">Confirm Password</label>
+            <input type="password" class="form-input" id="regConfirmPassword" placeholder="Re-enter password" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="btnRegisterSubmit" style="font-size: 0.95rem; padding: 0.75rem;">
+            <i class="fa-solid fa-user-plus"></i> Create Account
+          </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1.25rem; font-size: 0.85rem;" class="text-muted">
+          Already have an account? <span class="text-link" id="btnToggleLogin">Login</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Exit Receipt Checkout Modal -->
+  <div class="modal-overlay" id="exitModalOverlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem;">
+          <i class="fa-solid fa-receipt text-warning"></i> Parking Checkout Receipt
+        </h3>
+        <button class="modal-close" id="btnCloseExitModal">&times;</button>
+      </div>
+      
+      <div id="exitReceiptDetails" style="margin-bottom: 1.25rem; font-size: 0.9rem;">
+        <!-- Dynamically rendered receipt details -->
+      </div>
+
+      <button class="btn btn-danger" id="btnConfirmExit">
+        <i class="fa-solid fa-right-from-bracket"></i> Confirm Exit & Release Slot
+      </button>
+    </div>
+  </div>
+
+  <!-- View Reservation Details Modal (Admin Portal) -->
+  <div class="modal-overlay" id="reservationDetailsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem;">
+          <i class="fa-solid fa-bookmark text-success"></i> Slot Reservation & Client Details
+        </h3>
+        <button class="modal-close" id="btnCloseReservationModal">&times;</button>
+      </div>
+      
+      <div id="reservationDetailsContent" style="margin-bottom: 1.25rem; font-size: 0.9rem;">
+        <!-- Dynamically rendered reservation details -->
+      </div>
+
+      <button class="btn btn-outline" id="btnCloseReservationModalBtn" style="width: 100%;">Close Details</button>
+    </div>
+  </div>
+
+  <!-- View Slot QR Code Modal (Admin Portal) -->
+  <div class="modal-overlay" id="adminQrModal">
+    <div class="modal-card" style="text-align: center;">
+      <div class="modal-header">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem;">
+          <i class="fa-solid fa-qrcode text-success"></i> Parking Slot QR Code
+        </h3>
+        <button class="modal-close" id="btnCloseAdminQrModal">&times;</button>
+      </div>
+
+      <div style="margin-bottom: 1.25rem;">
+        <h4 id="adminQrSlotTitle" style="font-size: 1.2rem; font-weight: 800; margin-bottom: 0.85rem; color: var(--text-main);">Slot A-101</h4>
+        
+        <div style="background: #f8fafc; border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-md); display: inline-block; margin-bottom: 1rem;">
+          <img id="adminQrImage" src="" alt="Slot QR Code" style="width: 200px; height: 200px; display: block; margin: 0 auto; border-radius: 8px;">
+          <div id="adminQrTokenLabel" style="font-family: monospace; font-weight: 700; font-size: 0.85rem; margin-top: 0.6rem; color: var(--primary);">QR-PARK-A-101</div>
+        </div>
+
+        <p class="text-muted" style="font-size: 0.85rem; line-height: 1.4;">
+          Print or place this QR code at the physical parking location for client arrival verification.
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem;">
+        <button class="btn btn-outline" id="btnCloseAdminQrModalBtn" style="flex: 1;">Close</button>
+        <a id="btnDownloadAdminQr" href="#" download="Slot_QR.png" class="btn btn-primary" style="flex: 1; text-decoration: none;">
+          <i class="fa-solid fa-download"></i> Download QR
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Cancel Reservation Confirmation Modal -->
+  <div class="modal-overlay" id="adminCancelModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; color: var(--danger);">
+          <i class="fa-solid fa-triangle-exclamation"></i> Cancel Reservation?
+        </h3>
+        <button class="modal-close" id="btnCloseAdminCancelModal">&times;</button>
+      </div>
+
+      <div style="margin-bottom: 1.25rem; font-size: 0.9rem; line-height: 1.7;">
+        <div style="background: var(--bg-app); border: 1px solid var(--border-color); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem;">
+          <p>• <strong>Slot:</strong> <span id="adminCancelSlot" style="color: var(--primary); font-weight: 800;">A-101</span></p>
+          <p>• <strong>Client Name:</strong> <span id="adminCancelClient">Yash</span></p>
+          <p>• <strong>Vehicle Number:</strong> <span id="adminCancelVeh">MP07AB1234</span></p>
+          <p>• <strong>Reservation Status:</strong> <span class="status-badge reserved" style="font-size: 0.7rem;">RESERVED</span></p>
+          <p>• <strong>Cancellation Fee:</strong> <strong>₹20</strong></p>
+        </div>
+
+        <p class="text-muted" style="font-size: 0.88rem; margin-bottom: 0.5rem;">
+          Are you sure you want to cancel this reservation? The slot will become AVAILABLE and client data will be preserved in records history.
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem;">
+        <button class="btn btn-outline" id="btnDismissAdminCancel" style="flex: 1;">Keep Reservation</button>
+        <button class="btn btn-danger" id="btnConfirmAdminCancel" style="flex: 1;">Confirm Cancellation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Vanilla JS Scripts -->
+  <script src="/js/api.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>
