@@ -478,8 +478,8 @@ const clientVehicleReserve = async (req, res) => {
 
     // Atomic update to ensure no race conditions
     const [updateResult] = await pool.query(
-      'UPDATE parking_slots SET status = "RESERVED" WHERE id = ? AND status = "AVAILABLE"',
-      [slot_id]
+      'UPDATE parking_slots SET status = ? WHERE id = ? AND status = ?',
+      ['RESERVED', slot_id, 'AVAILABLE']
     );
 
     if (updateResult.affectedRows === 0) {
@@ -614,8 +614,8 @@ const confirmArrival = async (req, res) => {
       if (tokenMatch) qr_code = decodeURIComponent(tokenMatch[1]);
     }
 
-    let query = 'SELECT pr.*, ps.slot_number FROM parking_records pr JOIN vehicles v ON pr.vehicle_id = v.id JOIN parking_slots ps ON pr.slot_id = ps.id WHERE v.user_id = ? AND pr.status = "RESERVED"';
-    let params = [req.user.id];
+    let query = 'SELECT pr.*, ps.slot_number FROM parking_records pr JOIN vehicles v ON pr.vehicle_id = v.id JOIN parking_slots ps ON pr.slot_id = ps.id WHERE v.user_id = ? AND pr.status = ?';
+    let params = [req.user.id, 'RESERVED'];
 
     if (record_id && qr_code) {
       query += ' AND pr.id = ? AND (pr.qr_code = ? OR ps.slot_number = ?)';
@@ -864,8 +864,8 @@ const clientVehicleExit = async (req, res) => {
     );
 
     await pool.query(
-      'UPDATE parking_slots SET status = "AVAILABLE" WHERE id = ?',
-      [record.slot_id]
+      'UPDATE parking_slots SET status = ? WHERE id = ?',
+      ['AVAILABLE', record.slot_id]
     );
 
     res.status(200).json({
