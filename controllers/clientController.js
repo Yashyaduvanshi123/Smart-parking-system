@@ -105,8 +105,8 @@ const registerClient = async (req, res) => {
     const passwordHash = await bcrypt.hash(password, salt);
 
     const [result] = await pool.query(
-      'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, "client")',
-      [cleanName, cleanEmail, passwordHash]
+      'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
+      [cleanName, cleanEmail, passwordHash, 'client']
     );
 
     const newUser = {
