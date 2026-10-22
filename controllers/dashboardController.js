@@ -11,12 +11,14 @@ const getDashboardStats = async (req, res) => {
 
     // 2. Available slots
     const [[{ available_slots }]] = await pool.query(
-      'SELECT COUNT(*) AS available_slots FROM parking_slots WHERE status = "AVAILABLE"'
+      'SELECT COUNT(*) AS available_slots FROM parking_slots WHERE status = ?',
+      ['AVAILABLE']
     );
 
     // 3. Occupied slots
     const [[{ occupied_slots }]] = await pool.query(
-      'SELECT COUNT(*) AS occupied_slots FROM parking_slots WHERE status = "OCCUPIED"'
+      'SELECT COUNT(*) AS occupied_slots FROM parking_slots WHERE status = ?',
+      ['OCCUPIED']
     );
 
     // 4. Registered vehicles
@@ -26,7 +28,8 @@ const getDashboardStats = async (req, res) => {
 
     // 5. Active parkings currently inside
     const [[{ active_parkings }]] = await pool.query(
-      'SELECT COUNT(*) AS active_parkings FROM parking_records WHERE status = "PARKED"'
+      'SELECT COUNT(*) AS active_parkings FROM parking_records WHERE status = ?',
+      ['PARKED']
     );
 
     res.status(200).json({

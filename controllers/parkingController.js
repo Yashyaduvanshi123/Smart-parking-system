@@ -24,8 +24,8 @@ const vehicleEntry = async (req, res) => {
 
     // 2. Check if vehicle is already parked currently
     const [activeParked] = await pool.query(
-      'SELECT id FROM parking_records WHERE vehicle_id = ? AND status = "PARKED"',
-      [vehicle_id]
+      'SELECT id FROM parking_records WHERE vehicle_id = ? AND status = ?',
+      [vehicle_id, 'PARKED']
     );
 
     if (activeParked.length > 0) {
@@ -54,14 +54,14 @@ const vehicleEntry = async (req, res) => {
 
     // 4. Create parking entry record
     const [result] = await pool.query(
-      'INSERT INTO parking_records (vehicle_id, slot_id, status) VALUES (?, ?, "PARKED")',
-      [vehicle_id, slot_id]
+      'INSERT INTO parking_records (vehicle_id, slot_id, status) VALUES (?, ?, ?)',
+      [vehicle_id, slot_id, 'PARKED']
     );
 
     // 5. Update slot status to OCCUPIED
     await pool.query(
-      'UPDATE parking_slots SET status = "OCCUPIED" WHERE id = ?',
-      [slot_id]
+      'UPDATE parking_slots SET status = ? WHERE id = ?',
+      ['OCCUPIED', slot_id]
     );
 
     res.status(201).json({
@@ -105,8 +105,8 @@ const vehicleExit = async (req, res) => {
        FROM parking_records pr
        JOIN vehicles v ON pr.vehicle_id = v.id
        JOIN parking_slots ps ON pr.slot_id = ps.id
-       WHERE pr.id = ? AND pr.status = "PARKED"`,
-      [record_id]
+       WHERE pr.id = ? AND pr.status = ?`,
+      [record_id, 'PARKED']
     );
 
     if (records.length === 0) {
@@ -136,15 +136,15 @@ const vehicleExit = async (req, res) => {
     // 4. Update parking record
     await pool.query(
       `UPDATE parking_records 
-       SET exit_time = ?, duration_minutes = ?, parking_fee = ?, status = "COMPLETED" 
+       SET exit_time = ?, duration_minutes = ?, parking_fee = ?, status = ? 
        WHERE id = ?`,
-      [exitTime, durationMinutes, parkingFee, record_id]
+      [exitTime, durationMinutes, parkingFee, 'COMPLETED', record_id]
     );
 
     // 5. Change slot status back to AVAILABLE
     await pool.query(
-      'UPDATE parking_slots SET status = "AVAILABLE" WHERE id = ?',
-      [record.slot_id]
+      'UPDATE parking_slots SET status = ? WHERE id = ?',
+      ['AVAILABLE', record.slot_id]
     );
 
     res.status(200).json({
