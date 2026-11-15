@@ -424,6 +424,7 @@ const deleteClientVehicle = async (req, res) => {
 // @desc    Client Reserve Parking Slot (Does NOT start timer immediately!)
 // @route   POST /api/client/parking/reserve
 const clientVehicleReserve = async (req, res) => {
+  let connection;
   try {
     await autoExpireReservations();
 
@@ -436,32 +437,41 @@ const clientVehicleReserve = async (req, res) => {
       });
     }
 
-    const [vehicles] = await pool.query(
-      'SELECT * FROM vehicles WHERE id = ? AND user_id = ?',
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    // Lock and validate the vehicle ownership row using FOR UPDATE
+    const [vehicles] = await connection.query(
+      'SELECT * FROM vehicles WHERE id = ? AND user_id = ? FOR UPDATE',
       [vehicle_id, req.user.id]
     );
 
     if (vehicles.length === 0) {
+      await connection.rollback();
       return res.status(403).json({
         success: false,
         message: 'Selected vehicle is not registered under your account.'
       });
     }
 
-    const [activeParked] = await pool.query(
-      `SELECT id FROM parking_records WHERE vehicle_id = ? AND status IN ('RESERVED', 'PARKED')`,
+    // Check existing RESERVED and PARKED records with the transaction connection using FOR UPDATE
+    const [activeParked] = await connection.query(
+      `SELECT id FROM parking_records WHERE vehicle_id = ? AND status IN ('RESERVED', 'PARKED') FOR UPDATE`,
       [vehicle_id]
     );
 
     if (activeParked.length > 0) {
+      await connection.rollback();
       return res.status(400).json({
         success: false,
         message: 'This vehicle already has an active reservation or parking session.'
       });
     }
 
-    const [slots] = await pool.query('SELECT * FROM parking_slots WHERE id = ?', [slot_id]);
+    // Lock target parking slot row using FOR UPDATE
+    const [slots] = await connection.query('SELECT * FROM parking_slots WHERE id = ? FOR UPDATE', [slot_id]);
     if (slots.length === 0) {
+      await connection.rollback();
       return res.status(404).json({
         success: false,
         message: 'Selected parking slot does not exist.'
@@ -470,19 +480,21 @@ const clientVehicleReserve = async (req, res) => {
 
     const slot = slots[0];
     if (slot.status !== 'AVAILABLE') {
+      await connection.rollback();
       return res.status(400).json({
         success: false,
         message: 'Unable to reserve this slot. It may have just been reserved by another user.'
       });
     }
 
-    // Atomic update to ensure no race conditions
-    const [updateResult] = await pool.query(
+    // Update the slot status to RESERVED using the transaction connection
+    const [updateResult] = await connection.query(
       'UPDATE parking_slots SET status = ? WHERE id = ? AND status = ?',
       ['RESERVED', slot_id, 'AVAILABLE']
     );
 
     if (updateResult.affectedRows === 0) {
+      await connection.rollback();
       return res.status(409).json({
         success: false,
         message: 'Unable to reserve this slot. It may have just been reserved by another user.'
@@ -491,15 +503,17 @@ const clientVehicleReserve = async (req, res) => {
 
     const qrCodeStr = `QR-PARK-${slot.slot_number}-${Date.now().toString().slice(-6)}`;
 
-    // Create RESERVED record (entry_time is NULL until arrival!)
-    const [result] = await pool.query(
+    // Create RESERVED record using the transaction connection
+    const [result] = await connection.query(
       `INSERT INTO parking_records 
        (vehicle_id, slot_id, reservation_time, entry_time, qr_code, status) 
        VALUES (?, ?, NOW(), NULL, ?, 'RESERVED')`,
       [vehicle_id, slot_id, qrCodeStr]
     );
 
-    res.status(201).json({
+    await connection.commit();
+
+    return res.status(201).json({
       success: true,
       message: `Slot "${slot.slot_number}" successfully reserved for vehicle "${vehicles[0].vehicle_number}"! Timer will start upon arrival.`,
       reservation: {
@@ -515,12 +529,27 @@ const clientVehicleReserve = async (req, res) => {
       }
     });
   } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rbErr) {
+        console.error('Rollback Error:', rbErr);
+      }
+    }
     console.error('Client Parking Reserve Error:', error);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: 'Server error during slot reservation.',
       error: error.message
     });
+  } finally {
+    if (connection) {
+      try {
+        connection.release();
+      } catch (relErr) {
+        console.error('Connection Release Error:', relErr);
+      }
+    }
   }
 };
 

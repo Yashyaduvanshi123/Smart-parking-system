@@ -124,13 +124,16 @@
       }
 
       let activeRecordId = null;
+      let activeQrCode = null;
 
       try {
-        const res = await ClientParkingAPI.verifyQrDetails(slotParam, tokenParam);
+        // Pass both slot and token/qr_code for flexible matching on the server
+        const res = await ClientParkingAPI.verifyQrDetails(slotParam, tokenParam, tokenParam);
         
         if (res.success && res.reservation) {
           const rec = res.reservation;
           activeRecordId = rec.record_id;
+          activeQrCode = rec.qr_code || tokenParam || slotParam;
 
           slotNumEl.textContent = rec.slot_number;
           vehNumEl.textContent = `${rec.vehicle_number} (${rec.vehicle_type})`;
@@ -146,13 +149,14 @@
 
       if (btnStart) {
         btnStart.addEventListener('click', async () => {
-          if (!activeRecordId && !tokenParam) return;
+          if (!activeRecordId) return;
           
           btnStart.disabled = true;
           btnStart.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Confirming Arrival...';
 
           try {
-            const startRes = await ClientParkingAPI.confirmArrival(activeRecordId, tokenParam);
+            // Use the reservation's own qr_code (returned from verifyQrDetails) for a reliable match
+            const startRes = await ClientParkingAPI.confirmArrival(activeRecordId, activeQrCode);
             if (startRes.success) {
               showToast('Arrival confirmed! Parking timer started.', 'success');
               setTimeout(() => {

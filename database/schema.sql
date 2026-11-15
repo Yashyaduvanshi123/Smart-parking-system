@@ -1,4 +1,3 @@
-
 USE defaultdb;
 
 CREATE TABLE IF NOT EXISTS admins (

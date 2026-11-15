@@ -104,12 +104,12 @@
 
         <div class="topbar-right">
           <!-- Logged out actions -->
-          <div id="loggedOutActions" style="display: flex; gap: 0.75rem;">
+          <div id="loggedOutActions" style="display: flex; gap: 0.75rem; align-items: center;">
             <a href="/client/login" class="btn btn-outline btn-sm" id="btnHeaderLogin">
-              <i class="fa-solid fa-right-to-bracket"></i> Login
+              <i class="fa-solid fa-right-to-bracket"></i> <span class="btn-label">Login</span>
             </a>
             <a href="/client/register" class="btn btn-primary btn-sm" id="btnHeaderRegister">
-              <i class="fa-solid fa-user-plus"></i> Register
+              <i class="fa-solid fa-user-plus"></i> <span class="btn-label">Register</span>
             </a>
           </div>
 
@@ -268,7 +268,7 @@
 
         <!-- 4. VIEW: MY VEHICLES -->
         <section class="page-view" id="view-vehicles">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
             <h2 style="font-size: 1.3rem; font-weight: 800;">My Registered Vehicles</h2>
             <button class="btn btn-primary" id="btnOpenAddVehicleModal">
               <i class="fa-solid fa-plus"></i> + Add Vehicle

@@ -104,12 +104,31 @@ document.addEventListener('DOMContentLoaded', () => {
   checkClientSession();
   switchView('view-home');
 
-  // Sidebar Toggle
+  // Sidebar Toggle with Backdrop
+  let sidebarBackdrop = document.querySelector('.sidebar-backdrop');
+  if (!sidebarBackdrop) {
+    sidebarBackdrop = document.createElement('div');
+    sidebarBackdrop.className = 'sidebar-backdrop';
+    document.body.appendChild(sidebarBackdrop);
+  }
+
+  function closeClientSidebar() {
+    clientSidebar.classList.remove('show');
+    sidebarBackdrop.classList.remove('active');
+  }
+
   if (btnSidebarToggle) {
     btnSidebarToggle.addEventListener('click', () => {
-      clientSidebar.classList.toggle('show');
+      const isOpen = clientSidebar.classList.toggle('show');
+      if (isOpen) {
+        sidebarBackdrop.classList.add('active');
+      } else {
+        sidebarBackdrop.classList.remove('active');
+      }
     });
   }
+
+  sidebarBackdrop.addEventListener('click', closeClientSidebar);
 
   // Navigation Handlers
   navLinks.forEach(link => {
@@ -117,7 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const targetView = link.dataset.target;
       handleNavigation(targetView);
-      if (window.innerWidth <= 992) clientSidebar.classList.remove('show');
+      if (window.innerWidth <= 992) closeClientSidebar();
     });
   });
 

@@ -3,41 +3,48 @@ const { pool } = require('../config/db');
 // @desc    Vehicle Entry (Assign available slot & start timer)
 // @route   POST /api/parking/entry
 const vehicleEntry = async (req, res) => {
+  const { vehicle_id, slot_id } = req.body;
+
+  if (!vehicle_id || !slot_id) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vehicle ID and Parking Slot ID are required.'
+    });
+  }
+
+  let connection;
   try {
-    const { vehicle_id, slot_id } = req.body;
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
 
-    if (!vehicle_id || !slot_id) {
-      return res.status(400).json({
-        success: false,
-        message: 'Vehicle ID and Parking Slot ID are required.'
-      });
-    }
-
-    // 1. Verify vehicle exists
-    const [vehicles] = await pool.query('SELECT * FROM vehicles WHERE id = ?', [vehicle_id]);
+    // 1. Verify vehicle exists and lock vehicle row (serializes concurrent entry requests)
+    const [vehicles] = await connection.query('SELECT * FROM vehicles WHERE id = ? FOR UPDATE', [vehicle_id]);
     if (vehicles.length === 0) {
+      await connection.rollback();
       return res.status(404).json({
         success: false,
         message: 'Vehicle not found.'
       });
     }
 
-    // 2. Check if vehicle is already parked currently
-    const [activeParked] = await pool.query(
-      'SELECT id FROM parking_records WHERE vehicle_id = ? AND status = ?',
-      [vehicle_id, 'PARKED']
+    // 2. Check if vehicle is already parked or has an active reservation
+    const [activeParked] = await connection.query(
+      'SELECT id FROM parking_records WHERE vehicle_id = ? AND status IN (?, ?) FOR UPDATE',
+      [vehicle_id, 'PARKED', 'RESERVED']
     );
 
     if (activeParked.length > 0) {
+      await connection.rollback();
       return res.status(400).json({
         success: false,
         message: 'This vehicle is already currently parked.'
       });
     }
 
-    // 3. Verify slot exists and is AVAILABLE
-    const [slots] = await pool.query('SELECT * FROM parking_slots WHERE id = ?', [slot_id]);
+    // 3. Verify slot exists and lock slot row (consistent hierarchy: vehicles -> parking_records -> parking_slots)
+    const [slots] = await connection.query('SELECT * FROM parking_slots WHERE id = ? FOR UPDATE', [slot_id]);
     if (slots.length === 0) {
+      await connection.rollback();
       return res.status(404).json({
         success: false,
         message: 'Parking slot not found.'
@@ -45,24 +52,28 @@ const vehicleEntry = async (req, res) => {
     }
 
     const slot = slots[0];
-    if (slot.status === 'OCCUPIED') {
+    if (slot.status !== 'AVAILABLE') {
+      await connection.rollback();
+      const statusDesc = slot.status === 'RESERVED' ? 'reserved' : 'occupied';
       return res.status(400).json({
         success: false,
-        message: `Slot "${slot.slot_number}" is currently occupied. Please choose an available slot.`
+        message: `Slot "${slot.slot_number}" is currently ${statusDesc}. Please choose an available slot.`
       });
     }
 
     // 4. Create parking entry record
-    const [result] = await pool.query(
+    const [result] = await connection.query(
       'INSERT INTO parking_records (vehicle_id, slot_id, status) VALUES (?, ?, ?)',
       [vehicle_id, slot_id, 'PARKED']
     );
 
     // 5. Update slot status to OCCUPIED
-    await pool.query(
+    await connection.query(
       'UPDATE parking_slots SET status = ? WHERE id = ?',
       ['OCCUPIED', slot_id]
     );
+
+    await connection.commit();
 
     res.status(201).json({
       success: true,
@@ -77,30 +88,43 @@ const vehicleEntry = async (req, res) => {
       }
     });
   } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('Vehicle Entry Rollback Error:', rollbackError);
+      }
+    }
     console.error('Vehicle Entry Error:', error);
     res.status(500).json({
       success: false,
       message: 'Server error during vehicle entry.',
       error: error.message
     });
+  } finally {
+    if (connection) connection.release();
   }
 };
 
 // @desc    Vehicle Exit (Calculate duration & fee, free up slot)
 // @route   POST /api/parking/exit
 const vehicleExit = async (req, res) => {
+  const { record_id } = req.body;
+
+  if (!record_id) {
+    return res.status(400).json({
+      success: false,
+      message: 'Parking record ID is required.'
+    });
+  }
+
+  let connection;
   try {
-    const { record_id } = req.body;
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
 
-    if (!record_id) {
-      return res.status(400).json({
-        success: false,
-        message: 'Parking record ID is required.'
-      });
-    }
-
-    // 1. Fetch active parking record
-    const [records] = await pool.query(
+    // 1. Fetch active parking record initial data
+    const [records] = await connection.query(
       `SELECT pr.*, v.vehicle_number, v.vehicle_type, ps.slot_number 
        FROM parking_records pr
        JOIN vehicles v ON pr.vehicle_id = v.id
@@ -110,6 +134,7 @@ const vehicleExit = async (req, res) => {
     );
 
     if (records.length === 0) {
+      await connection.rollback();
       return res.status(404).json({
         success: false,
         message: 'Active parking record not found or vehicle has already exited.'
@@ -117,6 +142,26 @@ const vehicleExit = async (req, res) => {
     }
 
     const record = records[0];
+
+    // Lock rows in exact hierarchy order: vehicles -> parking_records -> parking_slots
+    const [lockedVehicles] = await connection.query('SELECT * FROM vehicles WHERE id = ? FOR UPDATE', [record.vehicle_id]);
+    const [lockedRecords] = await connection.query('SELECT * FROM parking_records WHERE id = ? FOR UPDATE', [record.id]);
+    const [lockedSlots] = await connection.query('SELECT * FROM parking_slots WHERE id = ? FOR UPDATE', [record.slot_id]);
+
+    // Verify record and slot still exist and record status is still 'PARKED' under lock
+    if (
+      lockedVehicles.length === 0 ||
+      lockedRecords.length === 0 ||
+      lockedSlots.length === 0 ||
+      lockedRecords[0].status !== 'PARKED'
+    ) {
+      await connection.rollback();
+      return res.status(404).json({
+        success: false,
+        message: 'Active parking record not found or vehicle has already exited.'
+      });
+    }
+
     const exitTime = new Date();
     const entryTime = new Date(record.entry_time);
 
@@ -134,18 +179,27 @@ const vehicleExit = async (req, res) => {
     const parkingFee = hoursParked <= 1 ? baseFee : baseFee + (hoursParked - 1) * additionalFeePerHour;
 
     // 4. Update parking record
-    await pool.query(
+    await connection.query(
       `UPDATE parking_records 
        SET exit_time = ?, duration_minutes = ?, parking_fee = ?, status = ? 
        WHERE id = ?`,
       [exitTime, durationMinutes, parkingFee, 'COMPLETED', record_id]
     );
 
-    // 5. Change slot status back to AVAILABLE
-    await pool.query(
-      'UPDATE parking_slots SET status = ? WHERE id = ?',
-      ['AVAILABLE', record.slot_id]
+    // 5. Change slot status back to AVAILABLE only if no other active reservation/parking uses it
+    const [otherActive] = await connection.query(
+      `SELECT id FROM parking_records WHERE slot_id = ? AND status IN (?, ?) AND id != ? FOR UPDATE`,
+      [record.slot_id, 'PARKED', 'RESERVED', record_id]
     );
+
+    if (otherActive.length === 0) {
+      await connection.query(
+        'UPDATE parking_slots SET status = ? WHERE id = ?',
+        ['AVAILABLE', record.slot_id]
+      );
+    }
+
+    await connection.commit();
 
     res.status(200).json({
       success: true,
@@ -161,12 +215,21 @@ const vehicleExit = async (req, res) => {
       }
     });
   } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('Vehicle Exit Rollback Error:', rollbackError);
+      }
+    }
     console.error('Vehicle Exit Error:', error);
     res.status(500).json({
       success: false,
       message: 'Server error during vehicle exit.',
       error: error.message
     });
+  } finally {
+    if (connection) connection.release();
   }
 };
 

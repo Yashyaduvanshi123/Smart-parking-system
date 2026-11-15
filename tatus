@@ -1,0 +1,18 @@
+warning: in the working copy of 'controllers/clientController.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database/schema.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'public/client-scan.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'public/client.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'public/css/client.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'public/css/style.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'public/js/client-main.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'public/js/main.js', LF will be replaced by CRLF the next time Git touches it
+ controllers/clientController.js      |  13 [32m+[m[31m-[m
+ database/schema.sql                  |   1 [31m-[m
+ public/client-scan.html              |  10 [32m+[m[31m-[m
+ public/client.html                   |   2 [32m+[m[31m-[m
+ public/css/client.css                | 415 [32m++++++++++++++++++++++++++++++++++[m[31m-[m
+ public/css/style.css                 | 270 [32m++++++++++++++++++++++[m[31m-[m
+ public/images/hero_smart_parking.png | Bin [31m652660[m -> [32m0[m bytes
+ public/js/client-main.js             |  25 [32m++[m[31m-[m
+ public/js/main.js                    |  25 [32m++[m[31m-[m
+ 9 files changed, 740 insertions(+), 21 deletions(-)
