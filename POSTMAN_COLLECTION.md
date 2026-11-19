@@ -154,7 +154,7 @@ Base URL: `http://localhost:5000/api`
     "entry_time": "2026-10-06T12:00:00.000Z",
     "exit_time": "2026-10-06T13:15:00.000Z",
     "duration_minutes": 75,
-    "parking_fee": 30
+    "parking_fee": 10
   }
 }
 ```

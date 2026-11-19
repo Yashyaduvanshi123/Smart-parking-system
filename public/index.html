@@ -148,9 +148,19 @@
 
             <!-- Parking Activity Records Table -->
             <section class="panel" id="section-records">
-              <div class="panel-header">
+              <div class="panel-header" style="flex-wrap: wrap; gap: 0.75rem;">
                 <div class="panel-title">
                   <i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i> Parking Activity Logs
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                  <div style="position: relative; display: flex; align-items: center;">
+                    <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 0.65rem; color: var(--text-muted); font-size: 0.8rem; pointer-events: none;"></i>
+                    <input type="text" id="inputSearchRecords" placeholder="Search Vehicle or Slot #" style="padding: 0.4rem 0.6rem 0.4rem 1.9rem; font-size: 0.83rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); outline: none; width: 210px;">
+                  </div>
+                  <button class="btn btn-outline btn-sm" id="btnResetSearchRecords" title="Reset Search">
+                    <i class="fa-solid fa-rotate-left"></i> Reset
+                  </button>
+                  <span id="searchRecordCountBadge" class="badge" style="display: none; background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 0.75rem;"></span>
                 </div>
               </div>
 
@@ -167,6 +177,7 @@
                       <th>Duration</th>
                       <th>Fee (₹)</th>
                       <th>Status</th>
+                      <th style="text-align: center;">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="recordsTableBody">
@@ -226,8 +237,6 @@
                   <select class="form-select" id="regVehicleType" required>
                     <option value="Car">Car</option>
                     <option value="Bike">Bike (2-Wheeler)</option>
-                    <option value="SUV">SUV</option>
-                    <option value="Other">Other</option>
                   </select>
                 </div>
 
@@ -467,6 +476,38 @@
       <div style="display: flex; gap: 0.75rem;">
         <button class="btn btn-outline" id="btnDismissAdminCancel" style="flex: 1;">Keep Reservation</button>
         <button class="btn btn-danger" id="btnConfirmAdminCancel" style="flex: 1;">Confirm Cancellation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Delete Record Confirmation Modal -->
+  <div class="modal-overlay" id="adminDeleteRecordModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; color: var(--danger);">
+          <i class="fa-solid fa-trash-can"></i> Delete Parking Record?
+        </h3>
+        <button class="modal-close" id="btnCloseAdminDeleteRecordModal">&times;</button>
+      </div>
+
+      <div style="margin-bottom: 1.25rem; font-size: 0.9rem; line-height: 1.7;">
+        <div style="background: var(--bg-app); border: 1px solid var(--border-color); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem;">
+          <p>• <strong>Record ID:</strong> <span id="adminDeleteRecordIdLabel" style="color: var(--primary); font-weight: 800;">#0</span></p>
+          <p>• <strong>Vehicle Number:</strong> <span id="adminDeleteVehicleNumber" style="font-weight: 700;">--</span></p>
+          <p>• <strong>Slot Number:</strong> <span id="adminDeleteSlotNumber" style="font-weight: 700;">--</span></p>
+          <p>• <strong>Status:</strong> <span id="adminDeleteRecordStatus" class="badge">--</span></p>
+        </div>
+
+        <p class="text-muted" style="font-size: 0.88rem; margin-bottom: 0.5rem;">
+          Are you sure you want to delete this completed/historical parking log record? Active parking records cannot be deleted. This action will permanently remove this record from activity logs without affecting vehicle or slot records.
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem;">
+        <button class="btn btn-outline" id="btnDismissAdminDeleteRecord" style="flex: 1;">Cancel</button>
+        <button class="btn btn-danger" id="btnConfirmAdminDeleteRecord" style="flex: 1;">
+          <i class="fa-solid fa-trash-can"></i> Delete Record
+        </button>
       </div>
     </div>
   </div>

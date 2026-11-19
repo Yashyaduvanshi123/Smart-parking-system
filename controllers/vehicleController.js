@@ -15,7 +15,14 @@ const registerVehicle = async (req, res) => {
     }
 
     const formattedNumber = vehicle_number.trim().toUpperCase();
-    const type = vehicle_type || 'Car';
+    const cleanType = (vehicle_type || '').trim();
+    if (!['Car', 'Bike'].includes(cleanType)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid vehicle type. Supported vehicle types are Car and Bike.'
+      });
+    }
+    const type = cleanType;
 
     // Check if vehicle number already exists
     const [existing] = await pool.query(

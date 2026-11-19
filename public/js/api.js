@@ -76,5 +76,6 @@ const ParkingAPI = {
   entry: (vehicle_id, slot_id) => request('/parking/entry', { method: 'POST', body: { vehicle_id, slot_id } }),
   exit: (record_id) => request('/parking/exit', { method: 'POST', body: { record_id } }),
   cancelReservation: (record_id) => request('/parking/cancel-reservation', { method: 'POST', body: { record_id } }),
+  deleteRecord: (id) => request(`/parking/records/${id}`, { method: 'DELETE' }),
   getQrCode: (text) => request(`/parking/qrcode?text=${encodeURIComponent(text)}`)
 };

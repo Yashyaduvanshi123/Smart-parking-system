@@ -52,7 +52,9 @@ async function clientRequest(endpoint, options = {}) {
 const ClientAuthAPI = {
   login: (email, password) => clientRequest('/auth/login', { method: 'POST', body: { email, password } }),
   register: (name, email, password, confirmPassword) => clientRequest('/auth/register', { method: 'POST', body: { name, email, password, confirmPassword } }),
-  getMe: () => clientRequest('/auth/me')
+  getMe: () => clientRequest('/auth/me'),
+  updateProfile: (profileData) => clientRequest('/auth/profile', { method: 'PUT', body: profileData }),
+  changePassword: (passwordData) => clientRequest('/auth/password', { method: 'PUT', body: passwordData })
 };
 
 const ClientSlotAPI = {
@@ -62,6 +64,7 @@ const ClientSlotAPI = {
 const ClientVehicleAPI = {
   getAll: () => clientRequest('/vehicles'),
   add: (vehicleData) => clientRequest('/vehicles', { method: 'POST', body: vehicleData }),
+  update: (id, vehicleData) => clientRequest(`/vehicles/${id}`, { method: 'PUT', body: vehicleData }),
   delete: (id) => clientRequest(`/vehicles/${id}`, { method: 'DELETE' })
 };
 

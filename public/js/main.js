@@ -39,8 +39,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const entryVehicleSelect = document.getElementById('entryVehicleSelect');
   const entrySlotSelect = document.getElementById('entrySlotSelect');
 
-  // Table Body
+  // Table Body & Search Elements
   const recordsTableBody = document.getElementById('recordsTableBody');
+  const inputSearchRecords = document.getElementById('inputSearchRecords');
+  const btnResetSearchRecords = document.getElementById('btnResetSearchRecords');
+  const searchRecordCountBadge = document.getElementById('searchRecordCountBadge');
+
+  // Delete Record Modal Elements
+  const adminDeleteRecordModal = document.getElementById('adminDeleteRecordModal');
+  const btnCloseAdminDeleteRecordModal = document.getElementById('btnCloseAdminDeleteRecordModal');
+  const btnDismissAdminDeleteRecord = document.getElementById('btnDismissAdminDeleteRecord');
+  const btnConfirmAdminDeleteRecord = document.getElementById('btnConfirmAdminDeleteRecord');
+  const adminDeleteRecordIdLabel = document.getElementById('adminDeleteRecordIdLabel');
+  const adminDeleteVehicleNumber = document.getElementById('adminDeleteVehicleNumber');
+  const adminDeleteSlotNumber = document.getElementById('adminDeleteSlotNumber');
+  const adminDeleteRecordStatus = document.getElementById('adminDeleteRecordStatus');
+
+  let cachedRecords = [];
+  let currentAdminDeleteRecordId = null;
 
   // Exit Modal Elements
   const exitModalOverlay = document.getElementById('exitModalOverlay');
@@ -245,13 +261,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  let cachedSlots = [];
+  let cachedVehicles = [];
+
   // 2. Fetch & Render Parking Slots Visual Grid
   async function loadSlots() {
     try {
       const res = await SlotAPI.getAll();
       if (res.success) {
-        renderSlotsGrid(res.slots);
-        populateSlotDropdown(res.slots);
+        cachedSlots = res.slots || [];
+        renderSlotsGrid(cachedSlots);
+        updateCompatibleSlots(entryVehicleSelect.value);
       }
     } catch (err) {
       showToast('Error loading slots: ' + err.message, 'error');
@@ -343,6 +363,14 @@ document.addEventListener('DOMContentLoaded', () => {
       // Click card background fallback
       box.addEventListener('click', () => {
         if (slot.status === 'AVAILABLE') {
+          const selectedVeh = cachedVehicles.find(v => v.id == entryVehicleSelect.value);
+          if (selectedVeh) {
+            const requiredSlotType = selectedVeh.vehicle_type === 'Bike' ? 'Two Wheeler' : 'Four Wheeler';
+            if (slot.slot_type !== requiredSlotType) {
+              showToast(`Slot "${slot.slot_number}" is a ${slot.slot_type} slot, which is incompatible with selected ${selectedVeh.vehicle_type}.`, 'error');
+              return;
+            }
+          }
           entrySlotSelect.value = slot.id;
           showToast(`Selected available slot "${slot.slot_number}" in the Entry Form.`, 'info');
           const entrySection = document.getElementById('section-entry');
@@ -437,7 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!reservationDetailsModal || !reservationDetailsContent) return;
 
-    const resTimeStr = slot.reservation_time ? new Date(slot.reservation_time).toLocaleString() : 'N/A';
+    const resTimeStr = slot.reservation_time ? toISTString(new Date(slot.reservation_time)) : 'N/A';
 
     reservationDetailsContent.innerHTML = `
       <div style="background: var(--bg-app); padding: 1.15rem; border-radius: 8px; border: 1px solid var(--border-color); line-height: 1.8;">
@@ -457,14 +485,38 @@ document.addEventListener('DOMContentLoaded', () => {
     reservationDetailsModal.classList.add('active');
   }
 
-  function populateSlotDropdown(slots) {
+  function updateCompatibleSlots(selectedVehicleId) {
+    const selectedVeh = cachedVehicles.find(v => v.id == selectedVehicleId);
+    let filteredSlots = cachedSlots.filter(s => s.status === 'AVAILABLE');
+
+    if (selectedVeh) {
+      const requiredSlotType = selectedVeh.vehicle_type === 'Bike' ? 'Two Wheeler' : 'Four Wheeler';
+      filteredSlots = filteredSlots.filter(s => s.slot_type === requiredSlotType);
+    }
+
+    const previousSelectedSlotId = entrySlotSelect.value;
     entrySlotSelect.innerHTML = '<option value="">-- Choose Available Slot --</option>';
-    const availableSlots = slots.filter(s => s.status === 'AVAILABLE');
-    availableSlots.forEach(s => {
+    filteredSlots.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.id;
       opt.textContent = `${s.slot_number} (${s.slot_type})`;
       entrySlotSelect.appendChild(opt);
+    });
+
+    if (previousSelectedSlotId && filteredSlots.some(s => s.id == previousSelectedSlotId)) {
+      entrySlotSelect.value = previousSelectedSlotId;
+    } else {
+      entrySlotSelect.value = '';
+    }
+  }
+
+  function populateSlotDropdown(slots) {
+    updateCompatibleSlots(entryVehicleSelect.value);
+  }
+
+  if (entryVehicleSelect) {
+    entryVehicleSelect.addEventListener('change', () => {
+      updateCompatibleSlots(entryVehicleSelect.value);
     });
   }
 
@@ -473,13 +525,19 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await VehicleAPI.getAll();
       if (res.success) {
+        cachedVehicles = res.vehicles || [];
+        const previousVehicleId = entryVehicleSelect.value;
         entryVehicleSelect.innerHTML = '<option value="">-- Choose Vehicle --</option>';
-        res.vehicles.forEach(v => {
+        cachedVehicles.forEach(v => {
           const opt = document.createElement('option');
           opt.value = v.id;
           opt.textContent = `${v.vehicle_number} - ${v.owner_name} (${v.vehicle_type})`;
           entryVehicleSelect.appendChild(opt);
         });
+        if (previousVehicleId && cachedVehicles.some(v => v.id == previousVehicleId)) {
+          entryVehicleSelect.value = previousVehicleId;
+        }
+        updateCompatibleSlots(entryVehicleSelect.value);
       }
     } catch (err) {
       console.error('Vehicles load error:', err);
@@ -491,42 +549,138 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await ParkingAPI.getRecords();
       if (res.success) {
-        renderRecordsTable(res.records);
+        cachedRecords = res.records || [];
+        applyRecordsFilterAndRender();
       }
     } catch (err) {
       console.error('Records load error:', err);
     }
   }
 
+  function applyRecordsFilterAndRender() {
+    const query = inputSearchRecords ? inputSearchRecords.value.trim().toLowerCase() : '';
+    let filtered = cachedRecords;
+
+    if (query) {
+      filtered = cachedRecords.filter(rec => {
+        const vehNum = (rec.vehicle_number || '').toLowerCase();
+        const slotNum = (rec.slot_number || '').toLowerCase();
+        const owner = (rec.owner_name || '').toLowerCase();
+        const idStr = String(rec.id);
+        return vehNum.includes(query) || slotNum.includes(query) || owner.includes(query) || idStr === query || `#${idStr}` === query;
+      });
+
+      if (searchRecordCountBadge) {
+        searchRecordCountBadge.textContent = `${filtered.length} found`;
+        searchRecordCountBadge.style.display = 'inline-block';
+      }
+    } else {
+      if (searchRecordCountBadge) {
+        searchRecordCountBadge.style.display = 'none';
+      }
+    }
+
+    renderRecordsTable(filtered);
+  }
+
+  if (inputSearchRecords) {
+    inputSearchRecords.addEventListener('input', () => {
+      applyRecordsFilterAndRender();
+    });
+  }
+
+  if (btnResetSearchRecords) {
+    btnResetSearchRecords.addEventListener('click', () => {
+      if (inputSearchRecords) inputSearchRecords.value = '';
+      applyRecordsFilterAndRender();
+      showToast('Search reset.', 'info');
+    });
+  }
+
+  // ---- Duration / fee helpers (same pricing rule as the backend) ----
+  // Rs.10 for every 2-hour block or part thereof
+  function calculateParkingFee(durationMinutes) {
+    return Math.ceil(durationMinutes / 120) * 10;
+  }
+
+  // 30 -> "30 mins", 60 -> "1 hr", 90 -> "1 hr 30 mins", 120 -> "2 hrs"
+  function formatDuration(minutes) {
+    if (minutes === null || minutes === undefined || minutes === '') return '--';
+    const total = Math.round(Number(minutes));
+    if (!Number.isFinite(total) || total < 0) return '--';
+    const hrs = Math.floor(total / 60);
+    const mins = total % 60;
+    const hrPart = hrs > 0 ? `${hrs} ${hrs === 1 ? 'hr' : 'hrs'}` : '';
+    const minPart = mins > 0 ? `${mins} ${mins === 1 ? 'min' : 'mins'}` : '';
+    return [hrPart, minPart].filter(Boolean).join(' ') || '0 mins';
+  }
+
+  // Returns a valid Date or null (NULL / invalid / epoch-zero timestamps are rejected)
+  function parseEntryTime(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime()) || d.getFullYear() < 2000) return null;
+    return d;
+  }
+
+  // Format a Date as IST for display (consistent regardless of browser/OS locale)
+  const IST_LOCALE_OPTS = { timeZone: 'Asia/Kolkata' };
+  function toISTString(date) {
+    if (!date) return '--';
+    return date.toLocaleString('en-IN', IST_LOCALE_OPTS);
+  }
+
   function renderRecordsTable(records) {
     recordsTableBody.innerHTML = '';
-    if (records.length === 0) {
-      recordsTableBody.innerHTML = '<tr><td colspan="9" class="text-muted" style="text-align: center;">No parking activity records found.</td></tr>';
+    if (!records || records.length === 0) {
+      recordsTableBody.innerHTML = '<tr><td colspan="10" class="text-muted" style="text-align: center; padding: 1.5rem;">No parking activity records found.</td></tr>';
       return;
     }
 
     records.forEach(rec => {
       const tr = document.createElement('tr');
-      const entryTimeStr = new Date(rec.entry_time).toLocaleString();
-      const exitTimeStr = rec.exit_time ? new Date(rec.exit_time).toLocaleString() : '--';
-      const durationStr = rec.status === 'PARKED' ? 'In Progress' : `${rec.duration_minutes} mins`;
-      const feeStr = rec.parking_fee ? `₹${parseFloat(rec.parking_fee).toFixed(2)}` : '--';
-      const statusBadge = rec.status === 'PARKED' 
-        ? '<span class="badge badge-parked">PARKED</span>' 
-        : '<span class="badge badge-completed">COMPLETED</span>';
+      const parsedEntry = parseEntryTime(rec.entry_time);
+      const entryTimeStr = parsedEntry ? toISTString(parsedEntry) : '--';
+      const exitTimeStr = rec.exit_time ? toISTString(new Date(rec.exit_time)) : '--';
+      const durationStr = rec.status === 'PARKED' ? 'In Progress' : (rec.status === 'RESERVED' ? 'Reserved' : formatDuration(rec.duration_minutes));
+      const feeStr = (rec.parking_fee !== null && rec.parking_fee !== undefined) ? `₹${parseFloat(rec.parking_fee).toFixed(2)}` : '--';
+      
+      let statusBadge = '<span class="badge badge-completed">COMPLETED</span>';
+      if (rec.status === 'PARKED') {
+        statusBadge = '<span class="badge badge-parked">PARKED</span>';
+      } else if (rec.status === 'RESERVED') {
+        statusBadge = '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">RESERVED</span>';
+      } else if (rec.status === 'CANCELLED') {
+        statusBadge = '<span class="badge" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5;">CANCELLED</span>';
+      } else if (rec.status === 'EXPIRED') {
+        statusBadge = '<span class="badge" style="background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb;">EXPIRED</span>';
+      }
+
+      let actionButtons = '';
+      if (rec.status === 'PARKED') {
+        actionButtons = `<button class="btn btn-outline btn-sm btn-checkout" data-id="${rec.id}" style="border-color: var(--danger-border); color: var(--danger-text); padding: 0.25rem 0.6rem; font-size: 0.78rem;">Exit</button>`;
+      } else if (rec.status === 'RESERVED') {
+        actionButtons = `<span class="text-muted" style="font-size: 0.78rem;">Active</span>`;
+      } else {
+        actionButtons = `
+          <button class="btn btn-outline btn-sm btn-delete-record" data-id="${rec.id}" data-veh="${rec.vehicle_number || ''}" data-slot="${rec.slot_number || ''}" data-status="${rec.status}" style="border-color: #fca5a5; color: #dc2626; padding: 0.25rem 0.6rem; font-size: 0.78rem;" title="Delete Record">
+            <i class="fa-solid fa-trash-can"></i> Delete
+          </button>
+        `;
+      }
 
       tr.innerHTML = `
         <td><strong>#${rec.id}</strong></td>
-        <td><strong style="color: var(--primary);">${rec.vehicle_number}</strong> (${rec.vehicle_type})</td>
-        <td>${rec.owner_name}</td>
+        <td><strong style="color: var(--primary);">${rec.vehicle_number}</strong> (${rec.vehicle_type || 'N/A'})</td>
+        <td>${rec.owner_name || 'N/A'}</td>
         <td><strong>${rec.slot_number}</strong></td>
         <td>${entryTimeStr}</td>
         <td>${exitTimeStr}</td>
         <td>${durationStr}</td>
         <td><strong>${feeStr}</strong></td>
-        <td>
-          ${statusBadge}
-          ${rec.status === 'PARKED' ? `<button class="btn btn-outline btn-sm btn-checkout" data-id="${rec.id}" style="margin-left: 0.4rem; border-color: var(--danger-border); color: var(--danger-text);">Exit</button>` : ''}
+        <td>${statusBadge}</td>
+        <td style="text-align: center; white-space: nowrap;">
+          ${actionButtons}
         </td>
       `;
 
@@ -536,9 +690,61 @@ document.addEventListener('DOMContentLoaded', () => {
     // Attach click events to Exit action buttons in table
     document.querySelectorAll('.btn-checkout').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const recordId = parseInt(e.target.dataset.id);
+        const recordId = parseInt(e.currentTarget.dataset.id || e.target.dataset.id);
         openCheckoutModal(recordId);
       });
+    });
+
+    // Attach click events to Delete action buttons in table
+    document.querySelectorAll('.btn-delete-record').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const b = e.currentTarget;
+        const id = parseInt(b.dataset.id);
+        const veh = b.dataset.veh;
+        const slot = b.dataset.slot;
+        const status = b.dataset.status;
+        openAdminDeleteRecordModal(id, veh, slot, status);
+      });
+    });
+  }
+
+  function openAdminDeleteRecordModal(recordId, vehicleNumber, slotNumber, status) {
+    if (!adminDeleteRecordModal) return;
+    currentAdminDeleteRecordId = recordId;
+
+    if (adminDeleteRecordIdLabel) adminDeleteRecordIdLabel.textContent = `#${recordId}`;
+    if (adminDeleteVehicleNumber) adminDeleteVehicleNumber.textContent = vehicleNumber || '--';
+    if (adminDeleteSlotNumber) adminDeleteSlotNumber.textContent = slotNumber || '--';
+    if (adminDeleteRecordStatus) {
+      adminDeleteRecordStatus.textContent = status || '--';
+      adminDeleteRecordStatus.className = 'badge ' + (status === 'COMPLETED' ? 'badge-completed' : '');
+    }
+
+    adminDeleteRecordModal.classList.add('active');
+  }
+
+  const closeAdminDeleteRecordModal = () => {
+    if (adminDeleteRecordModal) adminDeleteRecordModal.classList.remove('active');
+    currentAdminDeleteRecordId = null;
+  };
+
+  if (btnCloseAdminDeleteRecordModal) btnCloseAdminDeleteRecordModal.addEventListener('click', closeAdminDeleteRecordModal);
+  if (btnDismissAdminDeleteRecord) btnDismissAdminDeleteRecord.addEventListener('click', closeAdminDeleteRecordModal);
+
+  if (btnConfirmAdminDeleteRecord) {
+    btnConfirmAdminDeleteRecord.addEventListener('click', async () => {
+      if (!currentAdminDeleteRecordId) return;
+
+      try {
+        const res = await ParkingAPI.deleteRecord(currentAdminDeleteRecordId);
+        if (res.success) {
+          showToast(res.message || 'Parking record deleted successfully.', 'success');
+          closeAdminDeleteRecordModal();
+          await loadDashboardData();
+        }
+      } catch (err) {
+        showToast(err.message || 'Failed to delete parking record.', 'error');
+      }
     });
   }
 
@@ -575,6 +781,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!vehicle_id || !slot_id) {
         showToast('Please select both a vehicle and an available slot.', 'error');
         return;
+      }
+
+      const selectedVeh = cachedVehicles.find(v => v.id == vehicle_id);
+      const selectedSlot = cachedSlots.find(s => s.id == slot_id);
+      if (selectedVeh && selectedSlot) {
+        const isCompatible =
+          (selectedVeh.vehicle_type === 'Bike' && selectedSlot.slot_type === 'Two Wheeler') ||
+          (selectedVeh.vehicle_type === 'Car' && selectedSlot.slot_type === 'Four Wheeler');
+        if (!isCompatible) {
+          const requiredSlotType = selectedVeh.vehicle_type === 'Bike' ? 'Two Wheeler' : 'Four Wheeler';
+          showToast(`Incompatible slot type: ${selectedVeh.vehicle_type} requires a ${requiredSlotType} slot.`, 'error');
+          return;
+        }
       }
 
       try {
@@ -638,22 +857,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!record) return;
 
-      const entryTime = new Date(record.entry_time);
+      const entryTime = parseEntryTime(record.entry_time);
       const currentTime = new Date();
-      const diffMs = currentTime.getTime() - entryTime.getTime();
-      const estMinutes = Math.max(1, Math.ceil(diffMs / (1000 * 60)));
-      const estHours = Math.ceil(estMinutes / 60);
-      const estFee = estHours <= 1 ? 20 : 20 + (estHours - 1) * 10;
+      const entryValid = entryTime !== null &&
+        entryTime.getTime() <= currentTime.getTime() + 5 * 60 * 1000;
+
+      // Missing/invalid entry time is never treated as 1970: show it clearly and use the minimum charge
+      let estMinutes = 1;
+      if (entryValid) {
+        estMinutes = Math.max(1, Math.ceil((currentTime.getTime() - entryTime.getTime()) / (1000 * 60)));
+      }
+      const estFee = calculateParkingFee(estMinutes);
+      const entryTimeLabel = entryTime ? toISTString(entryTime) : 'Not recorded';
+      const durationLabel = entryValid
+        ? formatDuration(estMinutes)
+        : 'Unavailable (entry time not recorded)';
 
       exitReceiptDetails.innerHTML = `
         <div style="background: var(--bg-app); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); line-height: 1.8;">
           <p><strong>Vehicle Number:</strong> <span style="color: var(--primary); font-size: 1.05rem; font-weight: 700;">${record.vehicle_number}</span></p>
           <p><strong>Owner Name:</strong> ${record.owner_name} (${record.owner_contact})</p>
           <p><strong>Parking Slot:</strong> ${record.slot_number} (${record.slot_type})</p>
-          <p><strong>Entry Time:</strong> ${entryTime.toLocaleString()}</p>
-          <p><strong>Estimated Duration:</strong> ~${estMinutes} minutes</p>
+          <p><strong>Entry Time:</strong> ${entryTimeLabel}</p>
+          <p><strong>Estimated Duration:</strong> ${durationLabel}</p>
           <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 0.75rem 0;">
-          <p style="font-size: 1.15rem;"><strong>Total Parking Fee:</strong> <span class="text-success" style="font-weight: 700;">₹${estFee.toFixed(2)}</span></p>
+          <p style="font-size: 1.15rem;"><strong>Total Estimated Parking Fee:</strong> <span class="text-success" style="font-weight: 700;">₹${estFee.toFixed(2)}</span></p>
         </div>
       `;
 

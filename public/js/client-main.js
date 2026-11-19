@@ -91,14 +91,58 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnRefreshActive = document.getElementById('btnRefreshActive');
   const btnRefreshHistory = document.getElementById('btnRefreshHistory');
 
+  // Edit Vehicle Modal Elements
+  const editVehicleModal = document.getElementById('editVehicleModal');
+  const btnCloseEditVehModal = document.getElementById('btnCloseEditVehModal');
+  const formModalEditVehicle = document.getElementById('formModalEditVehicle');
+  const editVehicleId = document.getElementById('editVehicleId');
+  const editVehNumber = document.getElementById('editVehNumber');
+  const editVehType = document.getElementById('editVehType');
+  const editVehContact = document.getElementById('editVehContact');
+
   // Profile View Elements
   const profileFullName = document.getElementById('profileFullName');
   const profileEmail = document.getElementById('profileEmail');
+  const profilePhone = document.getElementById('profilePhone');
+  const formProfileInfo = document.getElementById('formProfileInfo');
+  const inputProfileName = document.getElementById('inputProfileName');
+  const inputProfileEmail = document.getElementById('inputProfileEmail');
+  const inputProfilePhone = document.getElementById('inputProfilePhone');
+
+  const formChangePassword = document.getElementById('formChangePassword');
+  const inputCurrentPassword = document.getElementById('inputCurrentPassword');
+  const inputNewPassword = document.getElementById('inputNewPassword');
+  const inputConfirmPassword = document.getElementById('inputConfirmPassword');
+
+  const profileTabButtons = document.querySelectorAll('.profile-tab-btn');
+  const profileTabContents = document.querySelectorAll('.profile-tab-content');
+  const profileVehiclesList = document.getElementById('profileVehiclesList');
+  const profileHistoryTableBody = document.getElementById('profileHistoryTableBody');
+  const profileNotificationsList = document.getElementById('profileNotificationsList');
+  const btnProfileAddVehicleTrigger = document.getElementById('btnProfileAddVehicleTrigger');
+  const btnSettingsLogout = document.getElementById('btnSettingsLogout');
+  const settingsAccountId = document.getElementById('settingsAccountId');
+  const settingsAccountCreated = document.getElementById('settingsAccountCreated');
 
   let currentPendingStartRecordId = null;
   let currentPendingCancelRecordId = null;
   let currentPendingExitRecordId = null;
   let liveTimerIntervals = [];
+
+  // Format a Date as IST for display (consistent regardless of browser/OS locale)
+  const IST_LOCALE_OPTS = { timeZone: 'Asia/Kolkata' };
+  function toISTString(date) {
+    if (!date) return '--';
+    return date.toLocaleString('en-IN', IST_LOCALE_OPTS);
+  }
+  function toISTTimeString(date) {
+    if (!date) return '--';
+    return date.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+  }
+  function toISTDateString(date) {
+    if (!date) return '--';
+    return date.toLocaleDateString('en-IN', IST_LOCALE_OPTS);
+  }
 
   // Initialize Session & View
   checkClientSession();
@@ -247,6 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnHeaderLogout) btnHeaderLogout.addEventListener('click', performClientLogout);
   if (btnLogoutSidebar) btnLogoutSidebar.addEventListener('click', performClientLogout);
   if (btnProfileLogout) btnProfileLogout.addEventListener('click', performClientLogout);
+  if (btnSettingsLogout) btnSettingsLogout.addEventListener('click', performClientLogout);
 
   if (btnHomeFindParkingCTA) btnHomeFindParkingCTA.addEventListener('click', () => switchView('view-slots'));
 
@@ -401,11 +446,40 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 2. DATA LOADER: FIND PARKING SLOTS
+  let currentSlotsCache = [];
+  let currentVehicleFilter = 'ALL';
+
+  function applySlotFilter(filterType) {
+    currentVehicleFilter = filterType;
+    document.querySelectorAll('.btn-filter-vehicle').forEach(btn => {
+      const match = btn.dataset.filter === filterType;
+      btn.classList.toggle('btn-primary', match);
+      btn.classList.toggle('btn-outline', !match);
+    });
+
+    let filtered = currentSlotsCache;
+    if (filterType === 'Bike') {
+      filtered = currentSlotsCache.filter(s => s.slot_type === 'Two Wheeler');
+    } else if (filterType === 'Car') {
+      filtered = currentSlotsCache.filter(s => s.slot_type === 'Four Wheeler');
+    }
+    renderSlotsGridContainer(findSlotsGrid, filtered);
+  }
+
+  const btnFilterAllSlots = document.getElementById('btnFilterAllSlots');
+  const btnFilterBikeSlots = document.getElementById('btnFilterBikeSlots');
+  const btnFilterCarSlots = document.getElementById('btnFilterCarSlots');
+
+  if (btnFilterAllSlots) btnFilterAllSlots.addEventListener('click', () => applySlotFilter('ALL'));
+  if (btnFilterBikeSlots) btnFilterBikeSlots.addEventListener('click', () => applySlotFilter('Bike'));
+  if (btnFilterCarSlots) btnFilterCarSlots.addEventListener('click', () => applySlotFilter('Car'));
+
   async function loadFindSlotsViewData() {
     try {
       const res = await ClientSlotAPI.getPublicSlots();
       if (res.success) {
-        renderSlotsGridContainer(findSlotsGrid, res.slots);
+        currentSlotsCache = res.slots || [];
+        applySlotFilter(currentVehicleFilter);
       }
     } catch (err) {
       showClientToast('Error loading parking slots.', 'error');
@@ -459,7 +533,7 @@ document.addEventListener('DOMContentLoaded', () => {
             openAuthModal('login');
             showClientToast('Please sign in to reserve this slot.', 'warning');
           } else {
-            openBookingModal(slot.id, slot.slot_number);
+            openBookingModal(slot.id, slot.slot_number, slot.slot_type);
           }
         });
       }
@@ -469,20 +543,31 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // BOOKING CONFIRMATION MODAL HELPER
-  async function openBookingModal(slotId, slotNumber) {
+  async function openBookingModal(slotId, slotNumber, slotType) {
     try {
       bookingModalSlotNum.textContent = `"${slotNumber}"`;
-      if (modalSlotLabel) modalSlotLabel.textContent = slotNumber;
+      if (modalSlotLabel) modalSlotLabel.textContent = `${slotNumber} (${slotType || 'Slot'})`;
       modalBookingSlotId.value = slotId;
 
       const res = await ClientVehicleAPI.getAll();
-      if (res.success && res.vehicles.length > 0) {
-        populateSelectOptions(modalSelectVehicle, res.vehicles, 'id', v => `${v.vehicle_number} (${v.vehicle_type})`, '-- Select Your Vehicle --');
-        bookingModal.classList.add('active');
-      } else {
+      if (!res.success || !res.vehicles || res.vehicles.length === 0) {
         showClientToast('You haven\'t added a vehicle yet. Please add a vehicle first.', 'warning');
         switchView('view-vehicles');
+        return;
       }
+
+      // Filter to only compatible vehicles: Two Wheeler -> Bike, Four Wheeler -> Car
+      const requiredVehType = slotType === 'Two Wheeler' ? 'Bike' : 'Car';
+      const compatibleVehicles = res.vehicles.filter(v => v.vehicle_type === requiredVehType);
+
+      if (compatibleVehicles.length === 0) {
+        showClientToast(`This slot requires a ${requiredVehType}. You have no registered ${requiredVehType}s. Please add a ${requiredVehType} first.`, 'warning');
+        switchView('view-vehicles');
+        return;
+      }
+
+      populateSelectOptions(modalSelectVehicle, compatibleVehicles, 'id', v => `${v.vehicle_number} (${v.vehicle_type})`, `-- Select Your ${requiredVehType} --`);
+      bookingModal.classList.add('active');
     } catch (err) {
       showClientToast('Error loading your vehicles.', 'error');
     }
@@ -563,7 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.className = 'active-card';
       
       const isReserved = rec.status === 'RESERVED';
-      const timeVal = new Date(isReserved ? rec.reservation_time : rec.entry_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const timeVal = toISTTimeString(new Date(isReserved ? rec.reservation_time : rec.entry_time));
 
       card.innerHTML = `
         <div class="active-card-header">
@@ -904,14 +989,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const currentTime = new Date();
       const diffMs = currentTime.getTime() - entryTime.getTime();
       const estMinutes = Math.max(1, Math.ceil(diffMs / (1000 * 60)));
-      const estHours = Math.ceil(estMinutes / 60);
-      const estFee = estHours <= 1 ? 20 : 20 + (estHours - 1) * 10;
+      // Fee rule: ₹10 per 2-hour block (or part thereof) — matches backend
+      const estFee = Math.ceil(estMinutes / 120) * 10;
 
       exitReceiptContainer.innerHTML = `
         <div style="background: var(--bg-app); padding: 1.15rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); line-height: 1.8; font-size: 0.9rem;">
           <p><strong>Vehicle Number:</strong> <span style="color: var(--primary); font-size: 1.1rem; font-weight: 800;">${record.vehicle_number}</span></p>
           <p><strong>Parking Slot:</strong> ${record.slot_number} (${record.slot_type})</p>
-          <p><strong>Entry Timestamp:</strong> ${entryTime.toLocaleString()}</p>
+          <p><strong>Entry Timestamp:</strong> ${toISTString(entryTime)}</p>
           <p><strong>Parking Duration:</strong> ~${estMinutes} minutes</p>
           <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 0.85rem 0;">
           <p style="font-size: 1.15rem;"><strong>Total Parking Fee:</strong> <span style="color: var(--primary); font-weight: 800;">₹${estFee.toFixed(2)}</span></p>
@@ -963,12 +1048,48 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function createVehicleCardElement(v) {
+    const card = document.createElement('div');
+    card.className = 'vehicle-card';
+    const iconClass = v.vehicle_type === 'Bike' ? 'fa-motorcycle' : 'fa-car-side';
+
+    card.innerHTML = `
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span class="vehicle-plate">${v.vehicle_number}</span>
+        <i class="fa-solid ${iconClass}" style="font-size: 1.5rem; color: var(--primary);"></i>
+      </div>
+      <div style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin: 0.5rem 0;">
+        <div><strong>Category:</strong> ${v.vehicle_type}</div>
+        <div><strong>Owner:</strong> ${v.owner_name}</div>
+        <div><strong>Contact:</strong> ${v.owner_contact || '--'}</div>
+      </div>
+      <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
+        <button type="button" class="btn btn-outline btn-sm btn-edit-vehicle" data-id="${v.id}" style="flex: 1; border-color: var(--primary-border); color: var(--primary);">
+          <i class="fa-solid fa-pen-to-square"></i> Edit
+        </button>
+        <button type="button" class="btn btn-outline btn-sm btn-delete-vehicle" data-id="${v.id}" style="flex: 1; border-color: var(--danger-light); color: var(--danger);">
+          <i class="fa-solid fa-trash-can"></i> Remove
+        </button>
+      </div>
+    `;
+
+    card.querySelector('.btn-edit-vehicle').addEventListener('click', () => {
+      openEditVehicleModal(v);
+    });
+
+    card.querySelector('.btn-delete-vehicle').addEventListener('click', () => {
+      confirmDeleteVehicle(v.id, v.vehicle_number);
+    });
+
+    return card;
+  }
+
   function renderVehiclesGrid(vehicles) {
     if (!myVehiclesGrid) return;
     myVehiclesGrid.innerHTML = '';
 
     // Empty state
-    if (vehicles.length === 0) {
+    if (!vehicles || vehicles.length === 0) {
       myVehiclesGrid.innerHTML = `
         <div class="empty-state-box" style="grid-column: 1 / -1;">
           <i class="fa-solid fa-car-side empty-icon"></i>
@@ -986,30 +1107,79 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     vehicles.forEach(v => {
-      const card = document.createElement('div');
-      card.className = 'vehicle-card';
-      const iconClass = v.vehicle_type === 'Bike' ? 'fa-motorcycle' : 'fa-car-side';
-
-      card.innerHTML = `
-        <div style="display: flex; align-items: center; justify-content: space-between;">
-          <span class="vehicle-plate">${v.vehicle_number}</span>
-          <i class="fa-solid ${iconClass}" style="font-size: 1.5rem; color: var(--primary);"></i>
-        </div>
-        <div style="font-size: 0.88rem; color: var(--text-muted);">
-          <div><strong>Category:</strong> ${v.vehicle_type}</div>
-          <div><strong>Owner:</strong> ${v.owner_name}</div>
-        </div>
-        <button class="btn btn-outline btn-sm btn-delete-vehicle" data-id="${v.id}" style="border-color: var(--danger-light); color: var(--danger);">
-          <i class="fa-solid fa-trash-can"></i> Remove Vehicle
-        </button>
-      `;
-
-      card.querySelector('.btn-delete-vehicle').addEventListener('click', () => {
-        confirmDeleteVehicle(v.id, v.vehicle_number);
-      });
-
-      myVehiclesGrid.appendChild(card);
+      myVehiclesGrid.appendChild(createVehicleCardElement(v));
     });
+  }
+
+  function renderProfileVehiclesView(vehicles) {
+    if (!profileVehiclesList) return;
+    profileVehiclesList.innerHTML = '';
+
+    if (!vehicles || vehicles.length === 0) {
+      profileVehiclesList.innerHTML = `
+        <div class="empty-state-box" style="grid-column: 1 / -1; padding: 1.5rem; text-align: center;">
+          <i class="fa-solid fa-car-side empty-icon" style="font-size: 2rem; color: var(--text-muted); margin-bottom: 0.5rem;"></i>
+          <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.25rem;">No Vehicles Registered</h4>
+          <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1rem;">Add your car or bike to easily reserve parking slots.</p>
+          <button class="btn btn-primary btn-sm" id="btnEmptyAddVehProfile">
+            <i class="fa-solid fa-plus"></i> + Add Vehicle
+          </button>
+        </div>
+      `;
+      const btn = profileVehiclesList.querySelector('#btnEmptyAddVehProfile');
+      if (btn) btn.addEventListener('click', openAddVehicleModal);
+      return;
+    }
+
+    vehicles.forEach(v => {
+      profileVehiclesList.appendChild(createVehicleCardElement(v));
+    });
+  }
+
+  function openEditVehicleModal(v) {
+    if (!editVehicleModal) return;
+    if (editVehicleId) editVehicleId.value = v.id;
+    if (editVehNumber) editVehNumber.value = v.vehicle_number;
+    if (editVehType) editVehType.value = v.vehicle_type;
+    if (editVehContact) editVehContact.value = v.owner_contact || '';
+    editVehicleModal.classList.add('active');
+  }
+
+  if (btnCloseEditVehModal) {
+    btnCloseEditVehModal.addEventListener('click', () => {
+      if (editVehicleModal) editVehicleModal.classList.remove('active');
+    });
+  }
+
+  if (formModalEditVehicle) {
+    formModalEditVehicle.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = editVehicleId ? editVehicleId.value : null;
+      const vehicle_number = editVehNumber ? editVehNumber.value.trim().toUpperCase() : '';
+      const vehicle_type = editVehType ? editVehType.value : 'Car';
+      const owner_contact = editVehContact ? editVehContact.value.trim() : '';
+
+      if (!vehicle_number || !owner_contact) {
+        showClientToast('Please provide both vehicle number and contact number.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await ClientVehicleAPI.update(id, { vehicle_number, vehicle_type, owner_contact });
+        if (res.success) {
+          showClientToast(res.message || 'Vehicle updated successfully.', 'success');
+          if (editVehicleModal) editVehicleModal.classList.remove('active');
+          loadVehiclesViewData();
+          loadProfileVehiclesData();
+        }
+      } catch (err) {
+        showClientToast(err.message || 'Failed to update vehicle.', 'error');
+      }
+    });
+  }
+
+  if (btnProfileAddVehicleTrigger) {
+    btnProfileAddVehicleTrigger.addEventListener('click', openAddVehicleModal);
   }
 
   function openAddVehicleModal() {
@@ -1027,9 +1197,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (formModalAddVehicle) {
     formModalAddVehicle.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const vehicle_number = document.getElementById('modalVehNumber').value;
+      const vehicle_number = document.getElementById('modalVehNumber').value.trim().toUpperCase();
       const vehicle_type = document.getElementById('modalVehType').value;
-      const owner_contact = document.getElementById('modalVehContact').value;
+      const owner_contact = document.getElementById('modalVehContact').value.trim();
 
       try {
         const res = await ClientVehicleAPI.add({ vehicle_number, vehicle_type, owner_contact });
@@ -1038,6 +1208,7 @@ document.addEventListener('DOMContentLoaded', () => {
           formModalAddVehicle.reset();
           addVehicleModal.classList.remove('active');
           loadVehiclesViewData();
+          loadProfileVehiclesData();
         }
       } catch (err) {
         showClientToast(err.message || 'Failed to add vehicle.', 'error');
@@ -1053,58 +1224,161 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.success) {
         showClientToast(`Vehicle "${vehicleNumber}" removed.`, 'info');
         loadVehiclesViewData();
+        loadProfileVehiclesData();
       }
     } catch (err) {
       showClientToast(err.message || 'Failed to remove vehicle.', 'error');
     }
   }
 
-  // 5. DATA LOADER: PARKING HISTORY
-  async function loadHistoryViewData() {
-    if (!isClientLoggedIn()) return;
-
+  async function loadProfileVehiclesData() {
+    if (!profileVehiclesList || !isClientLoggedIn()) return;
     try {
-      const res = await ClientParkingAPI.getHistory();
+      const res = await ClientVehicleAPI.getAll();
       if (res.success) {
-        renderHistoryViews(res.records);
+        renderProfileVehiclesView(res.vehicles || []);
       }
     } catch (err) {
-      showClientToast('Error loading history.', 'error');
+      console.error('Error loading profile vehicles:', err);
     }
   }
 
-  if (btnRefreshHistory) {
-    btnRefreshHistory.addEventListener('click', () => {
-      loadHistoryViewData();
-      showClientToast('Refreshed history.', 'info');
+  // Profile Tab Switching Logic
+  function switchProfileTab(targetTabId) {
+    profileTabButtons.forEach(btn => {
+      if (btn.dataset.tab === targetTabId) {
+        btn.classList.remove('btn-outline');
+        btn.classList.add('btn-primary');
+      } else {
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-outline');
+      }
+    });
+
+    profileTabContents.forEach(tab => {
+      if (tab.id === targetTabId) {
+        tab.style.display = 'block';
+      } else {
+        tab.style.display = 'none';
+      }
+    });
+
+    if (targetTabId === 'tab-vehicles') {
+      loadProfileVehiclesData();
+    } else if (targetTabId === 'tab-history') {
+      loadProfileHistoryData();
+    } else if (targetTabId === 'tab-notifications') {
+      loadProfileNotificationsData();
+    }
+  }
+
+  profileTabButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchProfileTab(btn.dataset.tab);
+    });
+  });
+
+  // Handle Profile Personal Info Form
+  if (formProfileInfo) {
+    formProfileInfo.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = inputProfileName.value.trim();
+      const email = inputProfileEmail.value.trim();
+      const phone = inputProfilePhone ? inputProfilePhone.value.trim() : '';
+
+      if (!name || !email) {
+        showClientToast('Name and email are required.', 'warning');
+        return;
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        showClientToast('Please provide a valid email address.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await ClientAuthAPI.updateProfile({ name, email, phone });
+        if (res.success) {
+          if (res.token) {
+            localStorage.setItem('smart_parking_client_token', res.token);
+          }
+          if (res.user) {
+            localStorage.setItem('smart_parking_client_user', JSON.stringify(res.user));
+          }
+          checkClientSession();
+          showClientToast(res.message || 'Profile updated successfully!', 'success');
+          loadProfileViewData();
+        }
+      } catch (err) {
+        showClientToast(err.message || 'Failed to update profile.', 'error');
+      }
     });
   }
 
-  function renderHistoryViews(records) {
-    if (!clientHistoryTableBody || !clientHistoryCardsMobile) return;
-    clientHistoryTableBody.innerHTML = '';
-    clientHistoryCardsMobile.innerHTML = '';
+  // Handle Profile Change Password Form
+  if (formChangePassword) {
+    formChangePassword.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPassword = inputCurrentPassword.value;
+      const newPassword = inputNewPassword.value;
+      const confirmPassword = inputConfirmPassword.value;
 
-    // Empty state
-    if (records.length === 0) {
-      const emptyHtml = `
-        <div class="empty-state-box">
-          <i class="fa-solid fa-clock-rotate-left empty-icon"></i>
-          <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">Your parking history will appear here.</h3>
-          <p class="text-muted" style="font-size: 0.88rem;">Once you reserve and park, your activity history will be tracked.</p>
-        </div>
-      `;
-      clientHistoryTableBody.innerHTML = `<tr><td colspan="8" style="padding: 0;">${emptyHtml}</td></tr>`;
-      clientHistoryCardsMobile.innerHTML = emptyHtml;
+      if (!currentPassword) {
+        showClientToast('Please enter your current password.', 'warning');
+        return;
+      }
+
+      if (newPassword.length < 6) {
+        showClientToast('New password must be at least 6 characters long.', 'warning');
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        showClientToast('New password and confirmation do not match.', 'error');
+        return;
+      }
+
+      try {
+        const res = await ClientAuthAPI.changePassword({ currentPassword, newPassword, confirmPassword });
+        if (res.success) {
+          showClientToast(res.message || 'Password updated successfully!', 'success');
+          formChangePassword.reset();
+        }
+      } catch (err) {
+        showClientToast(err.message || 'Failed to change password.', 'error');
+      }
+    });
+  }
+
+  // Profile Booking History Data
+  async function loadProfileHistoryData() {
+    if (!profileHistoryTableBody || !isClientLoggedIn()) return;
+    try {
+      const res = await ClientParkingAPI.getHistory();
+      if (res.success) {
+        renderProfileHistory(res.records || []);
+      }
+    } catch (err) {
+      console.error('Error loading profile history:', err);
+    }
+  }
+
+  function renderProfileHistory(records) {
+    if (!profileHistoryTableBody) return;
+    profileHistoryTableBody.innerHTML = '';
+
+    if (!records || records.length === 0) {
+      profileHistoryTableBody.innerHTML = '<tr><td colspan="8" class="text-muted" style="text-align: center; padding: 1.5rem;">No bookings or parking history found yet.</td></tr>';
       return;
     }
 
     records.forEach(rec => {
       const timeVal = rec.reservation_time || rec.entry_time;
-      const dateStr = new Date(timeVal).toLocaleDateString();
-      const entryTimeStr = rec.entry_time ? new Date(rec.entry_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--';
-      const exitTimeStr = rec.exit_time ? new Date(rec.exit_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--';
-      
+      const dateStr = timeVal ? toISTDateString(new Date(timeVal)) : '--';
+      const entryTimeStr = rec.entry_time ? toISTTimeString(new Date(rec.entry_time)) : '--';
+      const exitTimeStr = rec.exit_time ? toISTTimeString(new Date(rec.exit_time)) : '--';
+
       let durationStr = '--';
       if (rec.status === 'COMPLETED') durationStr = `${rec.duration_minutes} mins`;
       else if (rec.status === 'PARKED') durationStr = 'In Progress';
@@ -1119,34 +1393,147 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rec.status === 'PARKED') statusBadge = '<span class="status-badge occupied">PARKED</span>';
       if (rec.status === 'CANCELLED' || rec.status === 'EXPIRED') statusBadge = `<span class="status-badge occupied" style="background:#dc2626;">${rec.status}</span>`;
 
-      // 1. Desktop Table Row
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${dateStr}</td>
         <td><strong>${rec.slot_number}</strong></td>
-        <td><strong style="color: var(--primary);">${rec.vehicle_number}</strong> (${rec.vehicle_type})</td>
+        <td><strong style="color: var(--primary);">${rec.vehicle_number}</strong> (${rec.vehicle_type || 'N/A'})</td>
         <td>${entryTimeStr}</td>
         <td>${exitTimeStr}</td>
         <td>${durationStr}</td>
         <td>${statusBadge}</td>
         <td><strong>${feeStr}</strong></td>
       `;
-      clientHistoryTableBody.appendChild(tr);
+      profileHistoryTableBody.appendChild(tr);
+    });
+  }
 
-      // 2. Mobile Responsive Card
-      const mobCard = document.createElement('div');
-      mobCard.className = 'history-card-item';
-      mobCard.innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <span style="font-weight: 800; font-size: 1.05rem; color: var(--primary);">Slot ${rec.slot_number}</span>
-          ${statusBadge}
+  // Profile Notifications Data (derived from actual booking records)
+  async function loadProfileNotificationsData() {
+    if (!profileNotificationsList || !isClientLoggedIn()) return;
+    try {
+      const res = await ClientParkingAPI.getHistory();
+      if (res.success) {
+        renderProfileNotifications(res.records || []);
+      }
+    } catch (err) {
+      console.error('Error loading notifications:', err);
+    }
+  }
+
+  function renderProfileNotifications(records) {
+    if (!profileNotificationsList) return;
+    profileNotificationsList.innerHTML = '';
+
+    if (!records || records.length === 0) {
+      profileNotificationsList.innerHTML = `
+        <div class="empty-state-box" style="padding: 1.5rem; text-align: center;">
+          <i class="fa-solid fa-bell-slash empty-icon" style="font-size: 2rem; color: var(--text-muted); margin-bottom: 0.5rem;"></i>
+          <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.25rem;">No Notifications Yet</h4>
+          <p class="text-muted" style="font-size: 0.85rem; margin: 0;">Live notifications for your reservations, QR arrival verifications, and checkout receipts will appear here.</p>
         </div>
-        <div><strong>Vehicle:</strong> ${rec.vehicle_number} (${rec.vehicle_type})</div>
-        <div><strong>Date:</strong> ${dateStr}</div>
-        <div><strong>Entry:</strong> ${entryTimeStr} | <strong>Exit:</strong> ${exitTimeStr}</div>
-        <div><strong>Duration:</strong> ${durationStr} | <strong>Fee:</strong> ${feeStr}</div>
       `;
-      clientHistoryCardsMobile.appendChild(mobCard);
+      return;
+    }
+
+    const notifications = [];
+
+    records.forEach(rec => {
+      if (rec.status === 'COMPLETED') {
+        const exitTime = rec.exit_time ? new Date(rec.exit_time) : new Date();
+        const fee = rec.parking_fee ? parseFloat(rec.parking_fee).toFixed(2) : '0.00';
+        notifications.push({
+          title: `Parking Completed – Slot ${rec.slot_number}`,
+          message: `Vehicle ${rec.vehicle_number} has successfully checked out of slot ${rec.slot_number}. Total duration: ${rec.duration_minutes || 0} mins. Paid: ₹${fee}.`,
+          timestamp: exitTime,
+          icon: 'fa-circle-check',
+          color: '#16a34a',
+          bg: '#f0fdf4',
+          border: '#bbf7d0',
+          badge: 'COMPLETED'
+        });
+      }
+
+      if (rec.status === 'PARKED') {
+        const entryTime = rec.entry_time ? new Date(rec.entry_time) : new Date();
+        notifications.push({
+          title: `Arrival Verified & Parked – Slot ${rec.slot_number}`,
+          message: `QR code arrival verified for vehicle ${rec.vehicle_number}. Parking session is currently active at Slot ${rec.slot_number}.`,
+          timestamp: entryTime,
+          icon: 'fa-square-parking',
+          color: '#0284c7',
+          bg: '#f0f9ff',
+          border: '#bae6fd',
+          badge: 'PARKED'
+        });
+      }
+
+      if (rec.status === 'RESERVED') {
+        const resTime = rec.reservation_time ? new Date(rec.reservation_time) : new Date();
+        notifications.push({
+          title: `Reservation Confirmed – Slot ${rec.slot_number}`,
+          message: `Your reservation for vehicle ${rec.vehicle_number} at Slot ${rec.slot_number} is confirmed. Please scan the QR code upon physical arrival.`,
+          timestamp: resTime,
+          icon: 'fa-bookmark',
+          color: '#d97706',
+          bg: '#fffbeb',
+          border: '#fde68a',
+          badge: 'RESERVED'
+        });
+      }
+
+      if (rec.status === 'CANCELLED') {
+        const cancelTime = rec.exit_time ? new Date(rec.exit_time) : (rec.reservation_time ? new Date(rec.reservation_time) : new Date());
+        const fee = rec.cancellation_fee ? `₹${parseFloat(rec.cancellation_fee).toFixed(2)}` : '₹20.00';
+        notifications.push({
+          title: `Reservation Cancelled – Slot ${rec.slot_number}`,
+          message: `Reservation for vehicle ${rec.vehicle_number} at Slot ${rec.slot_number} was cancelled. Cancellation fee applied: ${fee}.`,
+          timestamp: cancelTime,
+          icon: 'fa-ban',
+          color: '#dc2626',
+          bg: '#fef2f2',
+          border: '#fecaca',
+          badge: 'CANCELLED'
+        });
+      }
+
+      if (rec.status === 'EXPIRED') {
+        const expTime = rec.exit_time ? new Date(rec.exit_time) : (rec.reservation_time ? new Date(rec.reservation_time) : new Date());
+        notifications.push({
+          title: `Reservation Expired – Slot ${rec.slot_number}`,
+          message: `Reservation for vehicle ${rec.vehicle_number} at Slot ${rec.slot_number} expired due to no arrival verification.`,
+          timestamp: expTime,
+          icon: 'fa-clock-rotate-left',
+          color: '#6b7280',
+          bg: '#f9fafb',
+          border: '#e5e7eb',
+          badge: 'EXPIRED'
+        });
+      }
+    });
+
+    notifications.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+
+    notifications.forEach(n => {
+      const item = document.createElement('div');
+      item.style.cssText = `display: flex; gap: 0.85rem; align-items: flex-start; background: ${n.bg}; border: 1px solid ${n.border}; padding: 0.9rem 1.1rem; border-radius: var(--radius-md);`;
+
+      item.innerHTML = `
+        <div style="width: 36px; height: 36px; border-radius: 50%; background: #ffffff; display: flex; align-items: center; justify-content: center; color: ${n.color}; font-size: 1rem; border: 1px solid ${n.border}; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+          <i class="fa-solid ${n.icon}"></i>
+        </div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem; flex-wrap: wrap; gap: 0.4rem;">
+            <strong style="color: var(--text-main); font-size: 0.92rem;">${n.title}</strong>
+            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">
+              <i class="fa-regular fa-clock"></i> ${toISTString(n.timestamp)}
+            </span>
+          </div>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0; line-height: 1.45;">${n.message}</p>
+        </div>
+      `;
+
+      profileNotificationsList.appendChild(item);
     });
   }
 
@@ -1156,14 +1543,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const res = await ClientAuthAPI.getMe();
-      if (res.success) {
+      if (res.success && res.user) {
         const { user } = res;
+        const initial = (user.name || 'C').charAt(0).toUpperCase();
+
         if (profileFullName) profileFullName.textContent = user.name || 'Client User';
         if (profileEmail) profileEmail.textContent = user.email || 'user@example.com';
+        if (profilePhone) profilePhone.textContent = user.phone ? user.phone : '+91 --';
+        if (profileBigAvatar) profileBigAvatar.textContent = initial;
+
+        if (inputProfileName) inputProfileName.value = user.name || '';
+        if (inputProfileEmail) inputProfileEmail.value = user.email || '';
+        if (inputProfilePhone) inputProfilePhone.value = user.phone || '';
+
+        if (settingsAccountId) settingsAccountId.textContent = '#' + (user.id || '--');
+        if (settingsAccountCreated) {
+          settingsAccountCreated.textContent = user.created_at ? toISTDateString(new Date(user.created_at)) : '--';
+        }
       }
     } catch (err) {
       console.error('Profile fetch error:', err);
     }
+
+    loadProfileVehiclesData();
+    loadProfileHistoryData();
+    loadProfileNotificationsData();
   }
 
   // HELPER: POPULATE SELECT DROPDOWNS

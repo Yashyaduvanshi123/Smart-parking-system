@@ -71,6 +71,12 @@ const pool = mysql.createPool({
 
   ssl: getSSLConfig(),
 
+  // Always interpret and serialise datetime values in UTC.
+  // Without this, mysql2 uses the Node.js process local timezone when
+  // converting between JS Date objects and MySQL datetime strings, which
+  // causes a ±5:30 offset on IST development machines (Aiven DB is UTC).
+  timezone: '+00:00',
+
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0

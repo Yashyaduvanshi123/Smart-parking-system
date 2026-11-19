@@ -5,7 +5,8 @@ const {
   vehicleExit,
   getParkingRecords,
   cancelReservationAdmin,
-  generateQrCodeImage
+  generateQrCodeImage,
+  deleteParkingRecord
 } = require('../controllers/parkingController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -19,5 +20,6 @@ router.post('/entry', vehicleEntry);
 router.post('/exit', vehicleExit);
 router.post('/cancel-reservation', cancelReservationAdmin);
 router.get('/records', getParkingRecords);
+router.delete('/records/:id', deleteParkingRecord);
 
 module.exports = router;

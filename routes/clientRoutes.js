@@ -4,9 +4,12 @@ const {
   registerClient,
   loginClient,
   getClientProfile,
+  updateClientProfile,
+  changeClientPassword,
   getPublicSlots,
   getClientVehicles,
   addClientVehicle,
+  updateClientVehicle,
   deleteClientVehicle,
   clientVehicleReserve,
   verifyQrDetails,
@@ -25,9 +28,12 @@ router.get('/slots', getPublicSlots);
 
 // Protected Client Endpoints (Require Client Token)
 router.get('/auth/me', protectClient, getClientProfile);
+router.put('/auth/profile', protectClient, updateClientProfile);
+router.put('/auth/password', protectClient, changeClientPassword);
 
 router.get('/vehicles', protectClient, getClientVehicles);
 router.post('/vehicles', protectClient, addClientVehicle);
+router.put('/vehicles/:id', protectClient, updateClientVehicle);
 router.delete('/vehicles/:id', protectClient, deleteClientVehicle);
 
 // Reservation & Parking Flow

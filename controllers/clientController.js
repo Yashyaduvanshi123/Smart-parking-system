@@ -216,6 +216,21 @@ const getClientProfile = async (req, res) => {
 
     const user = rows[0];
 
+    // Retrieve phone from users table or user's registered vehicles
+    let phone = 'N/A';
+    if (user.phone) {
+      phone = user.phone;
+    } else {
+      const [vRows] = await pool.query(
+        'SELECT owner_contact FROM vehicles WHERE user_id = ? AND owner_contact IS NOT NULL AND owner_contact != "N/A" ORDER BY id DESC LIMIT 1',
+        [req.user.id]
+      );
+      if (vRows.length > 0 && vRows[0].owner_contact) {
+        phone = vRows[0].owner_contact;
+      }
+    }
+    user.phone = phone;
+
     const [[{ vehicleCount }]] = await pool.query(
       'SELECT COUNT(*) AS vehicleCount FROM vehicles WHERE user_id = ?',
       [req.user.id]
@@ -332,7 +347,14 @@ const addClientVehicle = async (req, res) => {
     }
 
     const formattedNumber = vehicle_number.trim().toUpperCase();
-    const type = vehicle_type || 'Car';
+    const cleanType = (vehicle_type || '').trim();
+    if (!['Car', 'Bike'].includes(cleanType)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid vehicle type. Supported vehicle types are Car and Bike.'
+      });
+    }
+    const type = cleanType;
     const contact = (owner_contact || '').trim() || 'N/A';
     const ownerName = req.user.name || 'Client User';
 
@@ -405,7 +427,17 @@ const deleteClientVehicle = async (req, res) => {
       });
     }
 
-    await pool.query('DELETE FROM vehicles WHERE id = ?', [id]);
+    // Check if vehicle has historical parking records; if so, preserve history by disassociating
+    const [history] = await pool.query(
+      `SELECT id FROM parking_records WHERE vehicle_id = ? LIMIT 1`,
+      [id]
+    );
+
+    if (history.length > 0) {
+      await pool.query('UPDATE vehicles SET user_id = NULL WHERE id = ?', [id]);
+    } else {
+      await pool.query('DELETE FROM vehicles WHERE id = ?', [id]);
+    }
 
     res.status(200).json({
       success: true,
@@ -484,6 +516,21 @@ const clientVehicleReserve = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Unable to reserve this slot. It may have just been reserved by another user.'
+      });
+    }
+
+    // Validate slot type compatibility: Bike -> Two Wheeler, Car -> Four Wheeler
+    const vehicle = vehicles[0];
+    const isCompatible =
+      (vehicle.vehicle_type === 'Bike' && slot.slot_type === 'Two Wheeler') ||
+      (vehicle.vehicle_type === 'Car' && slot.slot_type === 'Four Wheeler');
+
+    if (!isCompatible) {
+      await connection.rollback();
+      const requiredSlotType = vehicle.vehicle_type === 'Bike' ? 'Two Wheeler' : 'Four Wheeler';
+      return res.status(400).json({
+        success: false,
+        message: `Incompatible slot type: Vehicle "${vehicle.vehicle_number}" (${vehicle.vehicle_type}) cannot be reserved in a ${slot.slot_type} slot. ${vehicle.vehicle_type} requires a ${requiredSlotType} slot.`
       });
     }
 
@@ -880,10 +927,9 @@ const clientVehicleExit = async (req, res) => {
     const diffMs = exitTime.getTime() - entryTime.getTime();
     const durationMinutes = Math.max(1, Math.ceil(diffMs / (1000 * 60)));
 
-    const hoursParked = Math.ceil(durationMinutes / 60);
-    const baseFee = 20;
-    const additionalFee = 10;
-    const parkingFee = hoursParked <= 1 ? baseFee : baseFee + (hoursParked - 1) * additionalFee;
+    // Authoritative fee rule: ₹10 per 2-hour block (or part thereof)
+    // Matches parkingController.js vehicleExit exactly.
+    const parkingFee = Math.ceil(durationMinutes / 120) * 10;
 
     await pool.query(
       `UPDATE parking_records 
@@ -920,13 +966,259 @@ const clientVehicleExit = async (req, res) => {
   }
 };
 
+// @desc    Update Client Profile Information (Name, Email, Phone)
+// @route   PUT /api/client/auth/profile
+const updateClientProfile = async (req, res) => {
+  try {
+    const { name, email, phone } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name is required.'
+      });
+    }
+
+    if (!email || !email.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email address is required.'
+      });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = name.trim();
+    const cleanPhone = (phone || '').trim();
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid email address.'
+      });
+    }
+
+    // Check duplicate email
+    const [existing] = await pool.query(
+      'SELECT id FROM users WHERE email = ? AND id != ?',
+      [cleanEmail, req.user.id]
+    );
+
+    if (existing.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `An account with email "${cleanEmail}" already exists.`
+      });
+    }
+
+    // Update users table
+    await pool.query(
+      'UPDATE users SET name = ?, email = ? WHERE id = ?',
+      [cleanName, cleanEmail, req.user.id]
+    );
+
+    // If phone provided, update owner_contact on user's vehicles and users table if column exists
+    if (cleanPhone) {
+      await pool.query(
+        'UPDATE vehicles SET owner_contact = ? WHERE user_id = ?',
+        [cleanPhone, req.user.id]
+      );
+      try {
+        const [phoneCols] = await pool.query("SHOW COLUMNS FROM users LIKE 'phone'");
+        if (phoneCols.length > 0) {
+          await pool.query('UPDATE users SET phone = ? WHERE id = ?', [cleanPhone, req.user.id]);
+        }
+      } catch (colErr) {}
+    }
+
+    const updatedUser = {
+      id: req.user.id,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone || 'N/A',
+      role: 'client'
+    };
+
+    const token = generateClientToken(updatedUser);
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile information updated successfully!',
+      user: updatedUser,
+      token
+    });
+  } catch (error) {
+    console.error('Update Client Profile Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error while updating profile.',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Change Client Account Password
+// @route   PUT /api/client/auth/password
+const changeClientPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password, new password, and confirm password are required.'
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters long.'
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password and confirm password do not match.'
+      });
+    }
+
+    const [rows] = await pool.query('SELECT password FROM users WHERE id = ?', [req.user.id]);
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'User account not found.'
+      });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, rows[0].password);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password is incorrect.'
+      });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(newPassword, salt);
+
+    await pool.query('UPDATE users SET password = ? WHERE id = ?', [passwordHash, req.user.id]);
+
+    res.status(200).json({
+      success: true,
+      message: 'Password changed successfully!'
+    });
+  } catch (error) {
+    console.error('Change Password Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error while changing password.',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Update Registered Client Vehicle
+// @route   PUT /api/client/vehicles/:id
+const updateClientVehicle = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { vehicle_number, vehicle_type, owner_contact } = req.body;
+
+    if (!vehicle_number || !vehicle_number.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vehicle number is required.'
+      });
+    }
+
+    const cleanType = (vehicle_type || '').trim();
+    if (!['Car', 'Bike'].includes(cleanType)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid vehicle type. Supported vehicle types are Car and Bike.'
+      });
+    }
+
+    const formattedNumber = vehicle_number.trim().toUpperCase();
+    const contact = (owner_contact || '').trim() || 'N/A';
+
+    // Verify vehicle belongs to user
+    const [vehicles] = await pool.query(
+      'SELECT * FROM vehicles WHERE id = ? AND user_id = ?',
+      [id, req.user.id]
+    );
+
+    if (vehicles.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Vehicle not found or you do not have permission to edit it.'
+      });
+    }
+
+    // Check if vehicle has active parking or reservation
+    const [active] = await pool.query(
+      `SELECT id FROM parking_records WHERE vehicle_id = ? AND status IN ('RESERVED', 'PARKED')`,
+      [id]
+    );
+
+    if (active.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot edit a vehicle while it has an active reservation or parking session.'
+      });
+    }
+
+    // Check duplicate vehicle number
+    const [existing] = await pool.query(
+      'SELECT id FROM vehicles WHERE vehicle_number = ? AND id != ?',
+      [formattedNumber, id]
+    );
+
+    if (existing.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Vehicle number "${formattedNumber}" is already registered.`
+      });
+    }
+
+    await pool.query(
+      'UPDATE vehicles SET vehicle_number = ?, vehicle_type = ?, owner_contact = ? WHERE id = ? AND user_id = ?',
+      [formattedNumber, cleanType, contact, id, req.user.id]
+    );
+
+    res.status(200).json({
+      success: true,
+      message: `Vehicle "${formattedNumber}" updated successfully!`,
+      vehicle: {
+        id: parseInt(id, 10),
+        vehicle_number: formattedNumber,
+        vehicle_type: cleanType,
+        owner_contact: contact,
+        user_id: req.user.id
+      }
+    });
+  } catch (error) {
+    console.error('Update Client Vehicle Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error while updating vehicle.',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   registerClient,
   loginClient,
   getClientProfile,
+  updateClientProfile,
+  changeClientPassword,
   getPublicSlots,
   getClientVehicles,
   addClientVehicle,
+  updateClientVehicle,
   deleteClientVehicle,
   clientVehicleReserve,
   verifyQrDetails,

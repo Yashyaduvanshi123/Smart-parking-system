@@ -1,5 +1,20 @@
 const { pool } = require('../config/db');
 
+// Parking fee rule: Rs.10 for every 2-hour block (or part thereof).
+const FEE_PER_BLOCK = 10;
+const BLOCK_MINUTES = 120;
+// Tolerance for entry timestamps slightly ahead of server time (clock skew)
+const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
+
+// Returns a valid Date, or null for NULL / empty / invalid / epoch-zero timestamps.
+const parseValidTimestamp = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  if (d.getFullYear() < 2000) return null; // guards against 1970 / zero-date values
+  return d;
+};
+
 // @desc    Vehicle Entry (Assign available slot & start timer)
 // @route   POST /api/parking/entry
 const vehicleEntry = async (req, res) => {
@@ -61,13 +76,29 @@ const vehicleEntry = async (req, res) => {
       });
     }
 
-    // 4. Create parking entry record
+    // 4. Validate slot type compatibility: Bike -> Two Wheeler, Car -> Four Wheeler
+    const vehicle = vehicles[0];
+    const isCompatible =
+      (vehicle.vehicle_type === 'Bike' && slot.slot_type === 'Two Wheeler') ||
+      (vehicle.vehicle_type === 'Car' && slot.slot_type === 'Four Wheeler');
+
+    if (!isCompatible) {
+      await connection.rollback();
+      const requiredSlotType = vehicle.vehicle_type === 'Bike' ? 'Two Wheeler' : 'Four Wheeler';
+      return res.status(400).json({
+        success: false,
+        message: `Incompatible slot type: Vehicle "${vehicle.vehicle_number}" (${vehicle.vehicle_type}) cannot be parked in a ${slot.slot_type} slot. ${vehicle.vehicle_type} requires a ${requiredSlotType} slot.`
+      });
+    }
+
+    // 5. Create parking entry record (save the actual entry timestamp)
+    const entryTime = new Date();
     const [result] = await connection.query(
-      'INSERT INTO parking_records (vehicle_id, slot_id, status) VALUES (?, ?, ?)',
-      [vehicle_id, slot_id, 'PARKED']
+      'INSERT INTO parking_records (vehicle_id, slot_id, entry_time, status) VALUES (?, ?, ?, ?)',
+      [vehicle_id, slot_id, entryTime, 'PARKED']
     );
 
-    // 5. Update slot status to OCCUPIED
+    // 6. Update slot status to OCCUPIED
     await connection.query(
       'UPDATE parking_slots SET status = ? WHERE id = ?',
       ['OCCUPIED', slot_id]
@@ -83,7 +114,7 @@ const vehicleEntry = async (req, res) => {
         vehicle_id,
         slot_id,
         slot_number: slot.slot_number,
-        entry_time: new Date(),
+        entry_time: entryTime,
         status: 'PARKED'
       }
     });
@@ -163,20 +194,22 @@ const vehicleExit = async (req, res) => {
     }
 
     const exitTime = new Date();
-    const entryTime = new Date(record.entry_time);
+    const entryTime = parseValidTimestamp(record.entry_time);
+    const entryTimeValid = entryTime !== null &&
+      entryTime.getTime() <= exitTime.getTime() + CLOCK_SKEW_TOLERANCE_MS;
 
-    // 2. Calculate duration in minutes (minimum 1 minute)
-    const diffMs = exitTime.getTime() - entryTime.getTime();
-    const durationMinutes = Math.max(1, Math.ceil(diffMs / (1000 * 60)));
+    // 2. Calculate duration in minutes (minimum 1 minute).
+    // A missing/invalid entry time is never treated as 1970; fall back to the minimum charge.
+    let durationMinutes = 1;
+    if (entryTimeValid) {
+      const diffMs = exitTime.getTime() - entryTime.getTime();
+      durationMinutes = Math.max(1, Math.ceil(diffMs / (1000 * 60)));
+    } else {
+      console.warn(`Vehicle Exit: record #${record.id} has a missing or invalid entry_time; minimum fee applied.`);
+    }
 
-    // 3. Calculate Parking Fee
-    // Fee Calculation Rules:
-    // Base fee: ₹20 for first hour (or part thereof)
-    // Additional: ₹10 for every additional hour
-    const hoursParked = Math.ceil(durationMinutes / 60);
-    const baseFee = 20;
-    const additionalFeePerHour = 10;
-    const parkingFee = hoursParked <= 1 ? baseFee : baseFee + (hoursParked - 1) * additionalFeePerHour;
+    // 3. Calculate Parking Fee (authoritative): Rs.10 per 2-hour block or part thereof
+    const parkingFee = Math.ceil(durationMinutes / BLOCK_MINUTES) * FEE_PER_BLOCK;
 
     // 4. Update parking record
     await connection.query(
@@ -203,7 +236,8 @@ const vehicleExit = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: `Vehicle "${record.vehicle_number}" exited slot "${record.slot_number}"!`,
+      message: `Vehicle "${record.vehicle_number}" exited slot "${record.slot_number}"!` +
+        (entryTimeValid ? '' : ' Note: entry time was not recorded, so the minimum fee was applied.'),
       receipt: {
         record_id: record.id,
         vehicle_number: record.vehicle_number,
@@ -395,10 +429,67 @@ const generateQrCodeImage = async (req, res) => {
   }
 };
 
+// @desc    Admin Delete Parking Record
+// @route   DELETE /api/parking/records/:id
+const deleteParkingRecord = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const recordId = parseInt(id, 10);
+
+    if (!recordId || isNaN(recordId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid parking record ID.'
+      });
+    }
+
+    const [records] = await pool.query(
+      `SELECT pr.*, v.vehicle_number, ps.slot_number 
+       FROM parking_records pr
+       JOIN vehicles v ON pr.vehicle_id = v.id
+       JOIN parking_slots ps ON pr.slot_id = ps.id
+       WHERE pr.id = ?`,
+      [recordId]
+    );
+
+    if (records.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Parking record not found.'
+      });
+    }
+
+    const record = records[0];
+
+    // Data Safety: active parking/reservation records cannot be deleted directly
+    if (record.status === 'PARKED' || record.status === 'RESERVED') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot delete active record #${record.id} (${record.status}). Please checkout or cancel the session first.`
+      });
+    }
+
+    await pool.query('DELETE FROM parking_records WHERE id = ?', [recordId]);
+
+    res.status(200).json({
+      success: true,
+      message: `Parking record #${recordId} (${record.vehicle_number} - Slot ${record.slot_number}) deleted successfully.`
+    });
+  } catch (error) {
+    console.error('Delete Parking Record Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error while deleting parking record.',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   vehicleEntry,
   vehicleExit,
   getParkingRecords,
   cancelReservationAdmin,
-  generateQrCodeImage
+  generateQrCodeImage,
+  deleteParkingRecord
 };
